@@ -3,7 +3,7 @@
   "short_name": "Monitoreo RSU",
   "description": "Control de flota y recolección de Servicios Green Carson",
   "lang": "es-MX",
-  "start_url": "./",
+  "start_url": "./?app=1",
   "scope": "./",
   "display": "standalone",
   "background_color": "#1F4E8C",
