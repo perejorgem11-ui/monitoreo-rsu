@@ -37,13 +37,21 @@
   </main>
   <script>
     // Pega aquí la URL de tu aplicación web de Apps Script (la que termina en /exec).
-    const APP_URL = 'https://script.google.com/macros/s/AKfycbwBCwLEddIUbIm4gYCBtKpHyVO5pDWE70T-J5d4SQTjxX3ZSXifaCB29C-l6yD0SunpWA/exec';
+    const APP_URL = 'PEGA_AQUI_LA_URL_EXEC';
 
     const listo = /^https:\/\/script\.google\.com\/.+\/exec/.test(APP_URL);
     const boton = document.getElementById('abrir');
-    if (listo) {
+    // Solo redirige si se abrió desde el ícono de la pantalla de inicio.
+    // En el navegador se queda aquí, para poder agregar el acceso con este logo.
+    const desdeIcono = new URLSearchParams(location.search).has('app')
+      || window.matchMedia('(display-mode: standalone)').matches
+      || window.navigator.standalone === true;
+    if (listo && desdeIcono) {
       boton.href = APP_URL;
       location.replace(APP_URL);
+    } else if (listo) {
+      boton.href = APP_URL;
+      document.getElementById('estado').textContent = 'Para instalarlo: Android ⋮ ▸ Agregar a la pantalla principal · iPhone Compartir ▸ Agregar a pantalla de inicio. Después ábrelo siempre desde ese ícono.';
     } else {
       document.getElementById('estado').textContent = 'Falta configurar la dirección del tablero en index.html.';
       boton.hidden = true;
