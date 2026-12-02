@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Monitoreo RSU</title>
+
+  <!-- Ícono y nombre del acceso directo -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icono-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Monitoreo RSU">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#1F4E8C">
+
+  <style>
+    :root { --azul: #1F4E8C; --azul-2: #2F6FB8; --gris: #5B6B80; --bg: #F4F6F8; --fg: #1B2430; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #0F141A; --fg: #E7ECF2; --gris: #9AA6B5; --azul-2: #7FAEE8; } }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px 16px; box-sizing: border-box; text-align: center; }
+    img { width: 96px; height: 96px; border-radius: 22px; }
+    h1 { margin: 0; font-size: 22px; }
+    p { margin: 0; color: var(--gris); font-size: 15px; }
+    a { display: inline-block; background: var(--azul); color: #fff; text-decoration: none; padding: 12px 22px; border-radius: 12px; font-weight: 600; }
+    [hidden] { display: none !important; }
+    a:focus-visible { outline: 3px solid var(--azul-2); outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="icono-192.png" alt="">
+    <h1>Monitoreo RSU</h1>
+    <p id="estado">Abriendo el tablero…</p>
+    <a id="abrir" href="#">Abrir el tablero</a>
+  </main>
+  <script>
+    // Pega aquí la URL de tu aplicación web de Apps Script (la que termina en /exec).
+    const APP_URL = 'PEGA_AQUI_LA_URL_EXEC';
+
+    const listo = /^https:\/\/script\.google\.com\/.+\/exec/.test(APP_URL);
+    const boton = document.getElementById('abrir');
+    if (listo) {
+      boton.href = APP_URL;
+      location.replace(APP_URL);
+    } else {
+      document.getElementById('estado').textContent = 'Falta configurar la dirección del tablero en index.html.';
+      boton.hidden = true;
+    }
+  </script>
+</body>
+</html>
