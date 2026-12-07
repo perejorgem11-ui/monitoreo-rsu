@@ -4,58 +4,961 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Monitoreo RSU</title>
-
-  <!-- Ícono y nombre del acceso directo -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="icono-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="Monitoreo RSU">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#1F4E8C">
-
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
   <style>
-    :root { --azul: #1F4E8C; --azul-2: #2F6FB8; --gris: #5B6B80; --bg: #F4F6F8; --fg: #1B2430; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #0F141A; --fg: #E7ECF2; --gris: #9AA6B5; --azul-2: #7FAEE8; } }
-    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
-    main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px 16px; box-sizing: border-box; text-align: center; }
-    img { width: 96px; height: 96px; border-radius: 22px; }
-    h1 { margin: 0; font-size: 22px; }
-    p { margin: 0; color: var(--gris); font-size: 15px; }
-    a { display: inline-block; background: var(--azul); color: #fff; text-decoration: none; padding: 12px 22px; border-radius: 12px; font-weight: 600; }
-    [hidden] { display: none !important; }
-    a:focus-visible { outline: 3px solid var(--azul-2); outline-offset: 3px; }
-  </style>
+  /* Diseño para celular primero: una columna, navegación abajo, tarjetas por tema. */
+  :root {
+    /* Colores institucionales: azul + gris. Estados: azul = bien, rojo claro = atrasado, rojo = crítico. */
+    --verde: #1F4E8C; --verde-2: #2F6FB8; --menta: #DCE8F6;
+    --bg: #F4F6F8; --panel: #FFFFFF; --fg: #1B2430; --muted: #5B6B80; --linea: #DDE2E8;
+    --ok: #2F6FB8; --warn: #D9727F; --bad: #B3261E; --gris: #8A94A3;
+    --radio: 14px;
+    --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --verde: #1F4E8C; --verde-2: #7FAEE8; --menta: #1A2B42;
+      --bg: #0F141A; --panel: #18202A; --fg: #E7ECF2; --muted: #9AA6B5; --linea: #2A3441;
+      --ok: #7FAEE8; --warn: #F0A3AC; --bad: #F2726A; --gris: #6E7A8A;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; -webkit-text-size-adjust: 100%; }
+  body { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+  h1, h2, h3 { font-family: var(--display); margin: 0; font-weight: 600; }
+  h1 { font-size: 19px; }
+  h2 { font-size: 16px; }
+  h3 { font-size: 14px; margin-top: 14px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--verde-2); outline-offset: 2px; }
+
+  .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+    background: var(--verde); color: #fff; }
+  .marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo { width: 36px; height: 36px; flex: none; display: block; }
+  .logo svg { width: 100%; height: 100%; display: block; }
+  .sub { margin: 2px 0 0; font-size: 12px; opacity: .85; }
+  .btn-icono { background: rgba(255,255,255,.14); border: 0; border-radius: 10px; width: 40px; height: 40px; display: grid; place-items: center; color: #fff; }
+  .btn-icono.girando svg { animation: girar 1s linear infinite; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .btn-icono.girando svg { animation: none; } }
+
+  .rutas { display: flex; gap: 6px; overflow-x: auto; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+    background: var(--panel); border-bottom: 1px solid var(--linea); scrollbar-width: none; position: sticky; top: calc(60px + env(safe-area-inset-top, 0px)); z-index: 4; }
+  .rutas::-webkit-scrollbar { display: none; }
+  .rutas button, .chips button, .seg button { flex: none; border: 1px solid var(--linea); background: var(--panel); border-radius: 999px; padding: 7px 12px; font-size: 13px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+  .rutas button[aria-pressed="true"], .chips button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .punto { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  main { padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 12px; max-width: 760px; margin: 0 auto; }
+  .vista { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: calc(124px + env(safe-area-inset-top, 0px)); }
+  .tarjeta { background: var(--panel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .nota { color: var(--muted); font-size: 12.5px; margin: 0; line-height: 1.45; }
+  .cargando, .error { margin: 24px 0; text-align: center; color: var(--muted); }
+  .error { color: var(--bad); }
+
+  .atender { border-color: var(--verde-2); box-shadow: 0 0 0 1px var(--verde-2) inset; }
+  .lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .item { border: 1px solid var(--linea); border-left: 4px solid var(--gris); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+  .item.alta, .item.bad { border-left-color: var(--bad); }
+  .item.media, .item.warn { border-left-color: var(--warn); }
+  .item.ok { border-left-color: var(--ok); }
+  .item .t { font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
+  .item .d { font-size: 13.5px; line-height: 1.4; }
+  .item .h { font-size: 12.5px; color: var(--muted); }
+  .compacta .item { padding: 8px 10px; flex-direction: row; align-items: center; gap: 10px; }
+  .compacta .item .n { font-variant-numeric: tabular-nums; color: var(--muted); width: 2.2em; flex: none; text-align: right; }
+  .compacta .item .c { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
+  .vacio { color: var(--muted); font-size: 13.5px; text-align: center; padding: 10px; }
+  .chip { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; font-weight: 500; }
+  .c-ok { color: var(--ok); } .c-warn { color: var(--warn); } .c-bad { color: var(--bad); } .c-gris { color: var(--muted); }
+  .fuera { color: var(--warn); font-weight: 600; }
+
+  .fila-ritmo { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+  .fila-ritmo:last-child { border-bottom: 0; }
+  .fila-ritmo .r { font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
+  .fila-ritmo .v { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); text-align: right; }
+  .fila-ritmo .barra { grid-column: 1 / -1; }
+  .barra { position: relative; height: 10px; background: var(--linea); border-radius: 999px; }
+  .barra.grande { height: 16px; }
+  .barra > span { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--verde-2); }
+  .barra .marca-esperado { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--fg); border-radius: 1px; }
+  .b-ok { background: var(--ok) !important; } .b-warn { background: var(--warn) !important; } .b-bad { background: var(--bad) !important; } .b-gris { background: var(--gris) !important; }
+
+  .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  @media (min-width: 520px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .kpi { background: var(--bg); border-radius: 10px; padding: 10px; }
+  .kpi .l { font-size: 12px; color: var(--muted); }
+  .kpi .v { font-family: var(--display); font-size: 22px; font-variant-numeric: tabular-nums; }
+  .chips, .seg { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .chips::-webkit-scrollbar, .seg::-webkit-scrollbar { display: none; }
+
+  .btn-link { border: 0; background: none; color: var(--verde-2); font-weight: 600; padding: 4px 0; align-self: flex-start; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .reportes summary { font-family: var(--display); font-weight: 600; cursor: pointer; }
+
+  /* Rutas en foco */
+  .rutas .btn-foco { background: var(--menta); border-color: var(--verde-2); color: var(--verde); font-weight: 600; }
+  .foco { background: var(--panel); border-bottom: 1px solid var(--linea); padding: 12px max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 10px; }
+  .foco-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 6px; max-height: 50vh; overflow-y: auto; }
+  .foco-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--linea); border-radius: 10px; font-size: 14px; }
+  .foco-item input { width: 18px; height: 18px; accent-color: var(--verde-2); flex: none; }
+  .btn-chico { border: 1px solid var(--linea); background: var(--bg); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  .aviso-foco { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--menta); font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .aviso-foco[hidden], .foco[hidden] { display: none; }
+  .abajo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+    background: var(--panel); border-top: 1px solid var(--linea); box-shadow: 0 -4px 16px rgba(0,0,0,.06); }
+  .abajo button { border: 1px solid var(--linea); background: var(--bg); border-radius: 12px; padding: 6px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+  .abajo button[aria-pressed="true"] { background: var(--verde); border-color: var(--verde); color: #fff; }
+  .abajo .num { font-family: var(--display); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .abajo .lbl { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .abajo .mini { width: 70%; height: 4px; border-radius: 999px; background: rgba(127,127,127,.25); overflow: hidden; }
+  .abajo .mini.vacia { background: transparent; }
+  .abajo .mini i { display: block; height: 100%; width: 0; background: currentColor; }
+  .abajo .alerta-num { color: var(--bad); }
+  .abajo button[aria-pressed="true"] .alerta-num { color: #fff; }
+</style>
+<style>
+  /* Pantalla de PIN */
+  .pin { position: fixed; inset: 0; z-index: 20; background: var(--verde); display: flex; align-items: center; justify-content: center;
+    padding: calc(24px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+  .pin[hidden] { display: none; }
+  .pin-caja { width: 100%; max-width: 340px; background: var(--panel); border-radius: 18px; padding: 24px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+  .pin-caja .logo { width: 64px; height: 64px; }
+  .pin-caja h1 { font-size: 20px; }
+  .pin-caja input { width: 100%; box-sizing: border-box; font: inherit; font-size: 24px; letter-spacing: .4em; text-align: center; padding: 12px; border-radius: 12px; border: 1px solid var(--linea); background: var(--bg); color: var(--fg); }
+  .pin-caja input:focus-visible { outline: 2px solid var(--verde-2); outline-offset: 2px; }
+  .pin-caja button { width: 100%; border: 0; border-radius: 12px; padding: 13px; background: var(--verde); color: #fff; font-weight: 600; font-size: 16px; }
+  .pin-caja button:disabled { opacity: .6; }
+  .pin-msg { margin: 0; min-height: 1.3em; font-size: 14px; color: var(--bad); }
+</style>
 </head>
 <body>
-  <main>
-    <img src="icono-192.png" alt="">
-    <h1>Monitoreo RSU</h1>
-    <p id="estado">Abriendo el tablero…</p>
-    <a id="abrir" href="#">Abrir el tablero</a>
-  </main>
-  <script>
-    // Pega aquí la URL de tu aplicación web de Apps Script (la que termina en /exec).
-    const APP_URL = 'https://script.google.com/macros/s/AKfycbwBCwLEddIUbIm4gYCBtKpHyVO5pDWE70T-J5d4SQTjxX3ZSXifaCB29C-l6yD0SunpWA/exec';
+  <section class="pin" id="pin" hidden>
+    <form class="pin-caja" id="pin-form" autocomplete="off">
+      <span class="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Monitoreo RSU: ruta con paradas">
+  <rect width="512" height="512" rx="112" fill="#1F4E8C"/>
+  <path d="M118 380 C 118 300, 210 300, 220 250 S 300 170, 360 196" fill="none" stroke="#DCE8F6" stroke-width="26" stroke-linecap="round" stroke-dasharray="1 52"/>
+  <path d="M118 380 C 118 300, 210 300, 220 250 S 300 170, 360 196" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" opacity=".35"/>
+  <circle cx="118" cy="380" r="26" fill="#FFFFFF"/>
+  <circle cx="220" cy="250" r="20" fill="#9DBCE6"/>
+  <path d="M370 104c-48 0-86 38-86 86 0 62 86 150 86 150s86-88 86-150c0-48-38-86-86-86z" fill="#9DBCE6"/>
+  <g transform="translate(370 190) rotate(35)">
+    <path d="M0 -56 C 34 -34, 34 30, 0 52 C -34 30, -34 -34, 0 -56 Z" fill="#1F4E8C"/>
+    <path d="M0 -40 L0 44" stroke="#9DBCE6" stroke-width="7" stroke-linecap="round"/>
+  </g>
+</svg></span>
+      <h1>Monitoreo RSU</h1>
+      <p class="nota">Escribe tu PIN para ver el tablero. Solo se pide una vez en este celular.</p>
+      <input id="pin-input" type="password" inputmode="numeric" maxlength="8" aria-label="PIN">
+      <button id="pin-btn" type="submit">Entrar</button>
+      <p class="pin-msg" id="pin-msg" role="status"></p>
+    </form>
+  </section>
+  <header class="top">
+    <div class="marca">
+      <span class="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Monitoreo RSU: ruta con paradas">
+  <rect width="512" height="512" rx="112" fill="#1F4E8C"/>
+  <path d="M118 380 C 118 300, 210 300, 220 250 S 300 170, 360 196" fill="none" stroke="#DCE8F6" stroke-width="26" stroke-linecap="round" stroke-dasharray="1 52"/>
+  <path d="M118 380 C 118 300, 210 300, 220 250 S 300 170, 360 196" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" opacity=".35"/>
+  <circle cx="118" cy="380" r="26" fill="#FFFFFF"/>
+  <circle cx="220" cy="250" r="20" fill="#9DBCE6"/>
+  <path d="M370 104c-48 0-86 38-86 86 0 62 86 150 86 150s86-88 86-150c0-48-38-86-86-86z" fill="#9DBCE6"/>
+  <g transform="translate(370 190) rotate(35)">
+    <path d="M0 -56 C 34 -34, 34 30, 0 52 C -34 30, -34 -34, 0 -56 Z" fill="#1F4E8C"/>
+    <path d="M0 -40 L0 44" stroke="#9DBCE6" stroke-width="7" stroke-linecap="round"/>
+  </g>
+</svg></span>
+      <div>
+        <h1>Monitoreo RSU</h1>
+        <p class="sub">Actualizado <span id="actualizado">—</span></p>
+      </div>
+    </div>
+    <button type="button" class="btn-icono" id="btn-actualizar" aria-label="Actualizar datos">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 4a8 8 0 0 1 7.4 5H17v2h6V5h-2v2.5A10 10 0 1 0 22 12h-2a8 8 0 1 1-8-8z"/></svg>
+    </button>
+  </header>
 
-    const listo = /^https:\/\/script\.google\.com\/.+\/exec/.test(APP_URL);
-    const boton = document.getElementById('abrir');
-    // Solo redirige si se abrió desde el ícono de la pantalla de inicio.
-    // En el navegador se queda aquí, para poder agregar el acceso con este logo.
-    const desdeIcono = new URLSearchParams(location.search).has('app')
-      || window.matchMedia('(display-mode: standalone)').matches
-      || window.navigator.standalone === true;
-    if (listo && desdeIcono) {
-      boton.href = APP_URL;
-      location.replace(APP_URL);
-    } else if (listo) {
-      boton.href = APP_URL;
-      document.getElementById('estado').textContent = 'Para instalarlo: Android ⋮ ▸ Agregar a la pantalla principal · iPhone Compartir ▸ Agregar a pantalla de inicio. Después ábrelo siempre desde ese ícono.';
-    } else {
-      document.getElementById('estado').textContent = 'Falta configurar la dirección del tablero en index.html.';
-      boton.hidden = true;
+  <nav class="rutas" id="rutas" aria-label="Ruta"></nav>
+
+  <section class="foco" id="foco" hidden aria-label="Rutas en foco">
+    <div class="cab">
+      <h2>Rutas en foco</h2>
+      <button type="button" class="btn-link" id="foco-listo">Listo</button>
+    </div>
+    <p class="nota">Marca las rutas que quieres seguir. Se guarda en este celular.</p>
+    <div class="acciones">
+      <button type="button" class="btn-chico" id="foco-todas">Marcar todas</button>
+      <button type="button" class="btn-chico" id="foco-ninguna">Quitar todas</button>
+    </div>
+    <div class="foco-lista" id="foco-lista"></div>
+  </section>
+
+  <main id="main">
+    <p class="aviso-foco" id="aviso-foco" hidden><span id="aviso-foco-txt"></span> <button type="button" class="btn-link" id="foco-ver-todas">Ver todas</button></p>
+    <p class="cargando" id="cargando">Cargando datos de la hoja…</p>
+    <p class="error" id="error" hidden></p>
+
+    <section class="tarjeta atender" id="atender" hidden>
+      <div class="cab">
+        <h2>Atender ahora</h2>
+        <span class="nota" id="atender-n"></span>
+      </div>
+      <ul class="lista" id="atender-lista"></ul>
+      <button type="button" class="btn-link" id="atender-mas" hidden>Ver todos</button>
+    </section>
+
+    <!-- Vista: Avance del día -->
+    <section class="vista" id="vista-hoy" hidden>
+      <section class="tarjeta">
+        <div class="cab"><h2>Ritmo por ruta</h2></div>
+        <div id="ritmo"></div>
+        <p class="nota">La raya marca dónde debería ir según las horas de turno (jornada de <span class="lim" data-k="jornadaH"></span> h).</p>
+      </section>
+      <section class="tarjeta">
+        <div class="cab"><h2>Unidades en turno</h2></div>
+        <ul class="lista" id="unidades"></ul>
+        <p class="nota">Sin actividad: más de <span class="lim" data-k="sinActividadMin"></span> min sin registrar un servicio.</p>
+      </section>
+      <section class="tarjeta">
+        <div class="cab"><h2>Clientes de hoy</h2></div>
+        <ul class="lista compacta" id="clientes"></ul>
+      </section>
+      <details class="tarjeta reportes">
+        <summary>Reportes de la pestaña Resumen</summary>
+        <div class="seg" role="group" aria-label="Periodo" id="periodos">
+          <button type="button" data-p="Hoy" aria-pressed="true">Hoy</button>
+          <button type="button" data-p="Esta semana" aria-pressed="false">Semana</button>
+          <button type="button" data-p="Este mes" aria-pressed="false">Mes</button>
+          <button type="button" data-p="Últimos 30 días" aria-pressed="false">30 días</button>
+        </div>
+        <div class="kpis" id="indicadores"></div>
+        <p class="nota">Indicadores de todas las rutas.</p>
+        <h3>Cumplimiento de los 7 días anteriores</h3>
+        <ul class="lista compacta" id="cumplimiento7d"></ul>
+      </details>
+    </section>
+
+    <!-- Vista: Recuperaciones -->
+    <section class="vista" id="vista-rec" hidden>
+      <section class="tarjeta">
+        <div class="cab"><h2>Avance de recuperaciones</h2></div>
+        <div class="barra grande"><span id="rec-barra"></span></div>
+        <p class="nota" id="rec-texto"></p>
+        <div class="kpis" id="rec-kpis"></div>
+        <div class="chips" role="group" aria-label="Estado" id="rec-filtro">
+          <button type="button" data-f="" aria-pressed="true">Todas</button>
+          <button type="button" data-f="Pendiente" aria-pressed="false">Pendientes</button>
+          <button type="button" data-f="Visita perdida" aria-pressed="false">Perdidas</button>
+          <button type="button" data-f="Recuperado" aria-pressed="false">Recuperadas</button>
+        </div>
+        <ul class="lista" id="recuperaciones"></ul>
+        <p class="nota">Pendiente: aún se puede recuperar. «Se pierde en» = días para el siguiente servicio programado. Visita perdida: llegó ese día sin recuperarla.</p>
+      </section>
+    </section>
+
+    <!-- Vista: Alertas -->
+    <section class="vista" id="vista-alr" hidden>
+      <section class="tarjeta">
+        <div class="cab"><h2>Alertas de recorrido</h2></div>
+        <div class="seg" role="group" aria-label="Periodo" id="alr-ventana">
+          <button type="button" data-v="" aria-pressed="true">Hoy y ayer</button>
+          <button type="button" data-v="7" aria-pressed="false">7 días</button>
+        </div>
+        <div class="chips" role="group" aria-label="Tipo" id="alr-filtro">
+          <button type="button" data-f="" aria-pressed="true">Todas</button>
+          <button type="button" data-f="Fuera de orden" aria-pressed="false">Fuera de orden</button>
+          <button type="button" data-f="Registro lejos del cliente" aria-pressed="false">Registro lejos</button>
+          <button type="button" data-f="Fuera de la zona de la ruta" aria-pressed="false">Fuera de zona</button>
+          <button type="button" data-f="Cliente fuera de la ruta" aria-pressed="false">Fuera de ruta</button>
+        </div>
+        <ul class="lista" id="alertas-ruta"></ul>
+        <p class="nota">Registro lejos: a más de <span class="lim" data-k="registroM"></span> m del cliente. Fuera de zona: a más de <span class="lim" data-k="zonaKm"></span> km de cualquier cliente de la ruta. Se calculan con la ubicación de cada registro.</p>
+      </section>
+      <section class="tarjeta">
+        <div class="cab"><h2>Alertas de la hoja</h2></div>
+        <ul class="lista" id="alertas-hoja"></ul>
+      </section>
+      <section class="tarjeta">
+        <div class="cab"><h2>Combustible</h2></div>
+        <ul class="lista" id="combustible"></ul>
+      </section>
+    </section>
+  </main>
+
+  <nav class="abajo" aria-label="Vistas">
+    <button type="button" data-vista="hoy" aria-pressed="true">
+      <span class="num" id="nav-hoy">—</span><span class="lbl">Avance del día</span><span class="mini"><i id="nav-hoy-barra"></i></span>
+    </button>
+    <button type="button" data-vista="rec" aria-pressed="false">
+      <span class="num" id="nav-rec">—</span><span class="lbl">Recuperaciones</span><span class="mini"><i id="nav-rec-barra"></i></span>
+    </button>
+    <button type="button" data-vista="alr" aria-pressed="false">
+      <span class="num" id="nav-alr">—</span><span class="lbl">Alertas</span><span class="mini vacia"></span>
+    </button>
+  </nav>
+
+  <script>
+/* =========================================================
+   Monitoreo RSU · lógica del tablero (corre en el celular)
+   Los límites se cambian aquí.
+   ========================================================= */
+const LIM = {
+  jornadaH: 12,          // horas de jornada para calcular dónde debería ir cada ruta
+  sinActividadMin: 45,   // minutos sin registrar un servicio para marcar la unidad
+  toleranciaPts: 10,     // puntos debajo de lo esperado para «Atrasada»
+  atrasoFuertePts: 25,   // puntos debajo de lo esperado para «Muy atrasada»
+  ordenKm: 2,            // salto de orden cuando no hay columna Orden
+  registroM: 500,        // registro lejos del cliente
+  zonaKm: 3,             // registro fuera de la zona de la ruta
+  recargaMin: 5          // cada cuántos minutos se recargan los datos
+};
+
+/* ---------- Utilidades de fechas, números y distancias ---------- */
+const pad = (n) => String(n).padStart(2, '0');
+const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+function num(s) {
+  if (s === null || s === undefined) return null;
+  if (typeof s === 'number') return isFinite(s) ? s : null;
+  let t = String(s).trim();
+  if (!t || !/^-?[\d.,]+$/.test(t)) return null;
+  if (t.includes(',') && t.includes('.')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  else if (t.includes(',')) t = t.replace(',', '.');
+  const n = Number(t);
+  return isFinite(n) ? n : null;
+}
+function parse(s) {
+  if (s === null || s === undefined) return null;
+  const t = String(s).trim();
+  let m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T,]+(\d{1,2}):(\d{2}))?/);
+  if (m) return {y: +m[3], mo: +m[2], d: +m[1], h: m[4] ? +m[4] : 12, mi: m[5] ? +m[5] : 0, hasTime: !!m[4]};
+  m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+  if (m) return {y: +m[1], mo: +m[2], d: +m[3], h: m[4] ? +m[4] : 12, mi: m[5] ? +m[5] : 0, hasTime: !!m[4]};
+  return null;
+}
+function addDays(d, n) { const [y, mo, da] = d.split('-').map(Number); const x = new Date(Date.UTC(y, mo - 1, da + n)); return iso(x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()); }
+function diff(a, b) { const p = (d) => { const [y, mo, da] = d.split('-').map(Number); return Date.UTC(y, mo - 1, da); }; return Math.round((p(a) - p(b)) / 86400000); }
+function fecha(s) { const p = parse(s); return p ? iso(p.y, p.mo, p.d) : null; }
+// La jornada empieza a las 6:00: lo registrado antes cuenta para el día anterior.
+function jornada(s) { const p = parse(s); if (!p) return null; const d = iso(p.y, p.mo, p.d); return p.hasTime && p.h < 6 ? addDays(d, -1) : d; }
+function hora(s) { const p = parse(s); return p && p.hasTime ? `${pad(p.h)}:${pad(p.mi)}` : null; }
+function minDe(s, jor) { const p = parse(s); if (!p || !p.hasTime) return null; const d = iso(p.y, p.mo, p.d); return p.h * 60 + p.mi + (jor && d > jor ? 1440 : 0); }
+const hhmm = (m) => (m === null || m === undefined ? null : `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`);
+const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const si = (v) => v === true || /^(true|verdadero|sí|si|x|1)$/i.test(String(v ?? '').trim());
+function programado(r, d) {
+  const marcados = DIAS.filter((k) => si(r[k]));
+  if (!marcados.length) return true;
+  const [y, mo, da] = d.split('-').map(Number);
+  const wd = (new Date(Date.UTC(y, mo - 1, da)).getUTCDay() + 6) % 7;
+  return si(r[DIAS[wd]]);
+}
+function km(a1, o1, a2, o2) {
+  const R = 6371, rad = Math.PI / 180, dA = (a2 - a1) * rad, dO = (o2 - o1) * rad;
+  const h = Math.sin(dA / 2) ** 2 + Math.cos(a1 * rad) * Math.cos(a2 * rad) * Math.sin(dO / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const coords = (r) => { const a = num(r.Latitud), o = num(r.Longitud); return a === null || o === null ? null : [a, o]; };
+const noRecolectado = (e) => /no\s*recolect/i.test(String(e || ''));
+const solicitud = (r) => si(r['A solicitud']);
+const nf = new Intl.NumberFormat('es-MX', {maximumFractionDigits: 1});
+
+/* ---------- Cálculos ---------- */
+function contexto(d) {
+  const hoy = d.hora < 6 ? addDays(d.fecha, -1) : d.fecha;
+  const ahora = d.hora * 60 + d.minuto + (d.hora < 6 ? 1440 : 0);
+  return {hoy, ahora, rutas: d.rutas, servicios: d.servicios, turnos: d.turnos};
+}
+
+function calcSeguimiento(E) {
+  const delDia = E.servicios.filter((s) => jornada(s['Fecha del servicio']) === E.hoy)
+    .sort((a, b) => String(hora(a['Fecha del servicio']) || '').localeCompare(String(hora(b['Fecha del servicio']) || '')));
+  const visitas = new Map(), secuencia = new Map(), contador = new Map();
+  delDia.forEach((s) => {
+    const k = s.Ruta + '|' + s.Cliente;
+    if (!visitas.has(k)) visitas.set(k, []);
+    visitas.get(k).push(s);
+    if (!secuencia.has(k)) { const n = (contador.get(s.Ruta) || 0) + 1; contador.set(s.Ruta, n); secuencia.set(k, n); }
+  });
+  const porRuta = new Map();
+  E.rutas.filter((r) => !solicitud(r) && programado(r, E.hoy)).forEach((r) => { if (!porRuta.has(r.Ruta)) porRuta.set(r.Ruta, []); porRuta.get(r.Ruta).push(r); });
+  const out = [], programados = new Set();
+  for (const [ruta, cls] of porRuta) {
+    cls.forEach((r) => programados.add(ruta + '|' + r.Cliente));
+    const conOrden = cls.some((r) => num(r.Orden) !== null);
+    let orden;
+    if (conOrden) orden = cls.slice().sort((a, b) => (num(a.Orden) ?? 1e9) - (num(b.Orden) ?? 1e9));
+    else {
+      const primera = delDia.find((s) => s.Ruta === ruta && cls.some((r) => r.Cliente === s.Cliente));
+      const pend = cls.slice(); orden = [];
+      let cur = primera ? pend.find((r) => r.Cliente === primera.Cliente) : pend.find((r) => coords(r));
+      while (pend.length) {
+        if (!cur) cur = pend[0];
+        orden.push(cur); pend.splice(pend.indexOf(cur), 1);
+        const c = coords(cur); let next = null, best = Infinity;
+        if (c) pend.forEach((r) => { const p = coords(r); if (p) { const dd = km(c[0], c[1], p[0], p[1]); if (dd < best) { best = dd; next = r; } } });
+        cur = next;
+      }
     }
-  </script>
+    orden.forEach((r, i) => {
+      const k = ruta + '|' + r.Cliente, v = visitas.get(k) || [];
+      const ok = v.find((s) => !noRecolectado(s.Estado)), s = ok || v[0];
+      out.push({Ruta: ruta, Orden: conOrden ? num(r.Orden) : i + 1, 'Lugar en la lista': i + 1, 'Visita #': secuencia.get(k) ?? null, Cliente: r.Cliente,
+        Estado: ok ? 'Recolectado' : v.length ? 'No recolectado' : 'Pendiente', Hora: s ? hora(s['Fecha del servicio']) : null});
+    });
+  }
+  delDia.forEach((s) => {
+    const k = s.Ruta + '|' + s.Cliente;
+    if (programados.has(k)) return;
+    programados.add(k);
+    out.push({Ruta: s.Ruta, Orden: null, 'Lugar en la lista': null, 'Visita #': secuencia.get(k) ?? null, Cliente: s.Cliente, Estado: 'Fuera de programa', Hora: hora(s['Fecha del servicio'])});
+  });
+  return out;
+}
+
+function calcRitmo(E, seg) {
+  const g = new Map();
+  seg.forEach((x) => { if (x.Estado === 'Fuera de programa') return; if (!g.has(x.Ruta)) g.set(x.Ruta, {p: 0, v: 0}); const o = g.get(x.Ruta); o.p++; if (x.Estado !== 'Pendiente') o.v++; });
+  const inicio = new Map();
+  const marcar = (ruta, m) => { if (m !== null && (!inicio.has(ruta) || m < inicio.get(ruta))) inicio.set(ruta, m); };
+  E.turnos.filter((t) => t.Jornada === E.hoy).forEach((t) => marcar(t.Ruta, minDe(t.Inicio, E.hoy)));
+  E.servicios.forEach((s) => { if (jornada(s['Fecha del servicio']) === E.hoy) marcar(s.Ruta, minDe(s['Fecha del servicio'], E.hoy)); });
+  const rank = {'Muy atrasada': 0, 'Atrasada': 1, 'Sin iniciar': 2, 'A tiempo': 3, 'Terminada': 4};
+  const out = [];
+  for (const [ruta, o] of g) {
+    if (!o.p) continue;
+    const avance = Math.round((o.v / o.p) * 100);
+    const ini = inicio.has(ruta) ? inicio.get(ruta) : null;
+    const horas = ini === null ? null : Math.max(0, (E.ahora - ini) / 60);
+    const esperado = horas === null ? null : Math.min(100, Math.round((horas / LIM.jornadaH) * 100));
+    let estado;
+    if (o.v >= o.p) estado = 'Terminada';
+    else if (ini === null) estado = 'Sin iniciar';
+    else if (avance - esperado >= -LIM.toleranciaPts) estado = 'A tiempo';
+    else if (avance - esperado >= -LIM.atrasoFuertePts) estado = 'Atrasada';
+    else estado = 'Muy atrasada';
+    out.push({Ruta: ruta, Programados: o.p, Visitados: o.v, Faltan: o.p - o.v, 'Avance %': avance, 'Inicio de turno': hhmm(ini), 'Esperado %': esperado, Estado: estado});
+  }
+  return out.sort((a, b) => rank[a.Estado] - rank[b.Estado] || ((a['Avance %'] - (a['Esperado %'] ?? a['Avance %'])) - (b['Avance %'] - (b['Esperado %'] ?? b['Avance %']))));
+}
+
+function calcUnidades(E, ritmo) {
+  const turno = new Map();
+  E.turnos.filter((t) => t.Jornada === E.hoy && t.Unidad).forEach((t) => {
+    const m = minDe(t.Inicio, E.hoy), prev = turno.get(t.Unidad);
+    const primero = prev ? Math.min(prev.primero ?? m, m ?? prev.primero) : m;
+    if (!prev || (m ?? -1) > (prev.m ?? -1)) turno.set(t.Unidad, {t, m, primero}); else prev.primero = primero;
+  });
+  const ult = new Map(), cuenta = new Map();
+  E.servicios.forEach((s) => {
+    if (jornada(s['Fecha del servicio']) !== E.hoy || !s.Unidad) return;
+    const m = minDe(s['Fecha del servicio'], E.hoy);
+    cuenta.set(s.Unidad, (cuenta.get(s.Unidad) || 0) + 1);
+    if (m !== null && (!ult.has(s.Unidad) || m > ult.get(s.Unidad))) ult.set(s.Unidad, m);
+  });
+  const estadoRuta = new Map(ritmo.map((r) => [r.Ruta, r.Estado]));
+  const out = [];
+  for (const [unidad, {t, primero}] of turno) {
+    const u = ult.has(unidad) ? ult.get(unidad) : null;
+    const desde = u !== null ? u : primero;
+    const sin = desde === null ? null : Math.max(0, E.ahora - desde);
+    let estado = 'En ruta';
+    if (estadoRuta.get(t.Ruta) === 'Terminada') estado = 'Terminó';
+    else if (sin !== null && sin >= LIM.sinActividadMin) estado = 'Sin actividad';
+    out.push({Unidad: unidad, Operador: t.Operador, Ruta: t.Ruta, 'Inicio de turno': hhmm(primero), 'Último registro': hhmm(u), 'Minutos sin registrar': sin, 'Servicios hoy': cuenta.get(unidad) || 0, Estado: estado});
+  }
+  const rank = {'Sin actividad': 0, 'En ruta': 1, 'Terminó': 2};
+  return out.sort((a, b) => rank[a.Estado] - rank[b.Estado] || (b['Minutos sin registrar'] ?? 0) - (a['Minutos sin registrar'] ?? 0));
+}
+
+function calcRecuperaciones(E) {
+  const sv = E.servicios.map((s) => ({s, J: jornada(s['Fecha del servicio']), ok: !noRecolectado(s.Estado), R: fecha(s['Recupera el día'])})).filter((x) => x.J);
+  if (!sv.length) return [];
+  // Cada ruta cuenta desde su primer servicio registrado en la app (o desde hace 30 días).
+  const primeraRuta = new Map();
+  sv.forEach((x) => { const p = primeraRuta.get(x.s.Ruta); if (!p || x.J < p) primeraRuta.set(x.s.Ruta, x.J); });
+  const hace30 = addDays(E.hoy, -30);
+  const idx = new Map();
+  sv.forEach((x) => { const k = x.s.Ruta + '|' + x.s.Cliente; if (!idx.has(k)) idx.set(k, []); idx.get(k).push(x); });
+  const out = [];
+  E.rutas.filter((r) => !solicitud(r) && primeraRuta.has(r.Ruta)).forEach((r) => {
+    const primera = primeraRuta.get(r.Ruta), inicio = primera > hace30 ? primera : hace30;
+    const lista = (idx.get(r.Ruta + '|' + r.Cliente) || []).sort((a, b) => a.J.localeCompare(b.J));
+    for (let d = inicio; d < E.hoy; d = addDays(d, 1)) {
+      if (!programado(r, d)) continue;
+      const delDia = lista.filter((x) => x.J === d);
+      if (delDia.some((x) => x.ok)) continue;
+      const motivo = delDia.length ? 'No recolectado' + (delDia[0].s['Motivo (no recolectado)'] ? ': ' + delDia[0].s['Motivo (no recolectado)'] : '') : 'Sin visita';
+      let siguiente = null;
+      for (let x = addDays(d, 1); x <= addDays(d, 14); x = addDays(x, 1)) if (programado(r, x)) { siguiente = x; break; }
+      const rec = lista.find((x) => x.ok && x.J > d && x.R === d) || lista.find((x) => x.ok && x.J > d && !x.R && (!siguiente || x.J < siguiente));
+      let estado, atraso;
+      if (rec) { estado = 'Recuperado'; atraso = diff(rec.J, d); }
+      else if (siguiente && siguiente <= E.hoy) { estado = 'Visita perdida'; atraso = diff(siguiente, d); }
+      else { estado = 'Pendiente'; atraso = diff(E.hoy, d); }
+      out.push({'Fecha programada': d, Ruta: r.Ruta, Cliente: r.Cliente, Motivo: motivo, Estado: estado, 'Días de atraso': atraso,
+        'Se pierde en (días)': estado === 'Pendiente' && siguiente ? diff(siguiente, E.hoy) : null, 'Siguiente servicio': siguiente, 'Recuperado el': rec ? rec.J : null});
+    }
+  });
+  const rank = {'Pendiente': 0, 'Visita perdida': 1, 'Recuperado': 2};
+  const vence = (x) => (x['Se pierde en (días)'] === null ? 1e9 : x['Se pierde en (días)']);
+  return out.sort((a, b) => rank[a.Estado] - rank[b.Estado] || (a.Estado === 'Pendiente' ? vence(a) - vence(b) || b['Días de atraso'] - a['Días de atraso'] : b['Fecha programada'].localeCompare(a['Fecha programada'])));
+}
+
+function calcAlertasRuta(E) {
+  const desde = addDays(E.hoy, -6);
+  const cat = new Map(E.rutas.map((r) => [r.Ruta + '|' + r.Cliente, r]));
+  const zona = new Map();
+  E.rutas.forEach((r) => { const c = coords(r); if (!c) return; if (!zona.has(r.Ruta)) zona.set(r.Ruta, []); zona.get(r.Ruta).push(c); });
+  const sv = E.servicios.map((s) => ({s, J: jornada(s['Fecha del servicio']), H: hora(s['Fecha del servicio']) || '', p: coords(s)})).filter((x) => x.J && x.J >= desde && x.J <= E.hoy);
+  const out = [], f1 = (n) => n.toFixed(1);
+  const add = (x, tipo, detalle) => out.push({Jornada: x.J, 'Días atrás': diff(E.hoy, x.J), Hora: x.H || null, Ruta: x.s.Ruta, Unidad: x.s.Unidad, Operador: x.s.Operador, Tipo: tipo, Detalle: detalle});
+  sv.forEach((x) => {
+    const c = cat.get(x.s.Ruta + '|' + x.s.Cliente);
+    if (!c || String(x.s['Cliente fuera de lista'] || '').trim()) add(x, 'Cliente fuera de la ruta', `Registró «${x.s.Cliente || x.s['Cliente fuera de lista'] || 'sin nombre'}», que no está en la lista de ${x.s.Ruta}.`);
+    let dm = num(x.s['Distancia al cliente (m)']);
+    const cc = c ? coords(c) : null;
+    if (dm === null && cc && x.p) dm = Math.round(km(cc[0], cc[1], x.p[0], x.p[1]) * 1000);
+    if (c && dm !== null && dm > LIM.registroM) add(x, 'Registro lejos del cliente', `Se registró a ${Math.round(dm)} m de ${x.s.Cliente}.`);
+    const pts = zona.get(x.s.Ruta) || [];
+    if (x.p && pts.length) {
+      const dz = Math.min(...pts.map((q) => km(q[0], q[1], x.p[0], x.p[1])));
+      if (dz > LIM.zonaKm) add(x, 'Fuera de la zona de la ruta', `El registro quedó a ${f1(dz)} km del cliente más cercano de ${x.s.Ruta}.`);
+    }
+  });
+  const grupos = new Map();
+  sv.forEach((x) => { const k = x.J + '|' + x.s.Ruta + '|' + (x.s.Unidad || ''); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(x); });
+  for (const lista of grupos.values()) {
+    lista.sort((a, b) => a.H.localeCompare(b.H));
+    const J = lista[0].J, ruta = lista[0].s.Ruta;
+    const prog = E.rutas.filter((r) => r.Ruta === ruta && !solicitud(r) && programado(r, J));
+    const conOrden = prog.some((r) => num(r.Orden) !== null);
+    const visitados = new Set();
+    let maxOrden = -Infinity, maxName = null, prev = null, prevName = null;
+    lista.forEach((x) => {
+      const c = cat.get(x.s.Ruta + '|' + x.s.Cliente);
+      if (!c || visitados.has(c.Cliente)) return;
+      const o = num(c.Orden), cc = coords(c);
+      if (conOrden && o !== null) {
+        if (o < maxOrden) add(x, 'Fuera de orden', `Visitó ${c.Cliente} (orden ${o}) después de ${maxName} (orden ${maxOrden}).`);
+        if (o > maxOrden) { maxOrden = o; maxName = c.Cliente; }
+      } else if (!conOrden && prev && cc) {
+        let near = null, dn = Infinity;
+        prog.forEach((r) => { if (visitados.has(r.Cliente) || r.Cliente === c.Cliente) return; const p = coords(r); if (!p) return; const dd = km(prev[0], prev[1], p[0], p[1]); if (dd < dn) { dn = dd; near = r; } });
+        const dc = km(prev[0], prev[1], cc[0], cc[1]);
+        if (near && dc - dn > LIM.ordenKm && dc > 1.5 * dn) add(x, 'Fuera de orden', `Después de ${prevName} fue a ${c.Cliente} (${f1(dc)} km) cuando ${near.Cliente} seguía pendiente a ${f1(dn)} km.`);
+      }
+      visitados.add(c.Cliente);
+      if (cc) { prev = cc; prevName = c.Cliente; }
+    });
+  }
+  return out.sort((a, b) => (b.Jornada + (b.Hora || '')).localeCompare(a.Jornada + (a.Hora || '')));
+}
+
+const abierta = (a) => !/cerrad|resuel|atendid/i.test(String(a.Estado || ''));
+
+function calcAtender(E, ritmo, unidades, recs, alr, alertasHoja, incluyeRuta) {
+  const out = [];
+  const add = (p, tipo, r, que, hacer) => { if (incluyeRuta(r)) out.push({Prioridad: p, Tipo: tipo, Ruta: r, 'Qué pasa': que, 'Qué hacer': hacer}); };
+  ritmo.forEach((r) => {
+    if (r.Estado === 'Muy atrasada') add('Alta', 'Ruta atrasada', r.Ruta, `Lleva ${r['Avance %']}% y por la hora debería ir en ${r['Esperado %']}%. Faltan ${r.Faltan} clientes.`, 'Llamar al operador; si no alcanza, mandar apoyo de otra ruta.');
+    else if (r.Estado === 'Atrasada') add('Media', 'Ruta atrasada', r.Ruta, `Lleva ${r['Avance %']}% y debería ir en ${r['Esperado %']}%. Faltan ${r.Faltan} clientes.`, 'Confirmar con el operador que terminará a tiempo.');
+  });
+  const sinIniciar = ritmo.filter((r) => r.Estado === 'Sin iniciar' && E.ahora >= 600 && !/NOCHE/i.test(r.Ruta) && incluyeRuta(r.Ruta));
+  if (sinIniciar.length === 1) add('Media', 'Ruta sin iniciar', sinIniciar[0].Ruta, `Son más de las 10:00 y no hay turno ni servicios; tiene ${sinIniciar[0].Programados} clientes hoy.`, 'Confirmar qué unidad y operador la cubren.');
+  else if (sinIniciar.length > 1) out.push({Prioridad: 'Media', Tipo: 'Rutas sin iniciar', Ruta: sinIniciar.length + ' rutas', 'Qué pasa': `Son más de las 10:00 y no tienen turno ni servicios: ${sinIniciar.map((r) => r.Ruta + ' (' + r.Programados + ')').join(', ')}.`, 'Qué hacer': 'Confirmar qué unidades y operadores las cubren.'});
+  unidades.filter((u) => u.Estado === 'Sin actividad').forEach((u) => add('Alta', 'Unidad sin actividad', u.Ruta, `${u.Unidad} (${u.Operador || 'sin operador'}) lleva ${u['Minutos sin registrar']} min sin registrar un servicio.`, 'Llamar al operador y confirmar dónde está.'));
+  const vencen = new Map();
+  recs.filter((x) => x['Se pierde en (días)'] === 1).forEach((x) => { if (!vencen.has(x.Ruta)) vencen.set(x.Ruta, []); vencen.get(x.Ruta).push(x); });
+  for (const [r, xs] of vencen) add('Alta', 'Recuperación por perderse', r, `${xs.length === 1 ? xs[0].Cliente + ' se pierde' : xs.length + ' recuperaciones se pierden'} mañana.`, 'Programarlas hoy en la ruta o con apoyo.');
+  const hoyA = new Map();
+  alr.filter((a) => a['Días atrás'] === 0).forEach((a) => { if (!hoyA.has(a.Ruta)) hoyA.set(a.Ruta, new Map()); const m = hoyA.get(a.Ruta); m.set(a.Tipo, (m.get(a.Tipo) || 0) + 1); });
+  for (const [r, m] of hoyA) {
+    const total = Array.from(m.values()).reduce((a, b) => a + b, 0);
+    add(m.has('Fuera de la zona de la ruta') ? 'Alta' : 'Media', 'Alertas de recorrido', r, `${total} hoy: ${Array.from(m).map(([t, n]) => n + ' ' + t.toLowerCase()).join(', ')}.`, 'Revisar en Alertas y confirmar con el operador.');
+  }
+  const ab = new Map();
+  alertasHoja.filter(abierta).forEach((a) => ab.set(a.Ruta || 'Sin ruta', (ab.get(a.Ruta || 'Sin ruta') || 0) + 1));
+  for (const [r, n] of ab) if (r !== 'Sin ruta' || !S.foco) add('Media', 'Alertas de la hoja', r, `${n} alerta${n === 1 ? '' : 's'} enviada${n === 1 ? '' : 's'} al operador sin cerrar.`, 'Revisarlas y cerrarlas en la pestaña Alertas.');
+  return out.sort((a, b) => (a.Prioridad === b.Prioridad ? 0 : a.Prioridad === 'Alta' ? -1 : 1));
+}
+
+/* ---------- Estado y dibujo ---------- */
+const S = {ruta: '', vista: 'hoy', recF: '', alrF: '', alr7: false, periodo: 'Hoy', verTodo: false, foco: null};
+// Rutas en foco: null = todas. Se guardan en este celular.
+const FOCO_KEY = 'rsu-rutas-foco';
+try { const g = JSON.parse(localStorage.getItem(FOCO_KEY) || 'null'); if (Array.isArray(g) && g.length) S.foco = new Set(g); } catch (e) { /* sin almacenamiento: todas */ }
+function guardarFoco() { try { if (S.foco) localStorage.setItem(FOCO_KEY, JSON.stringify(Array.from(S.foco))); else localStorage.removeItem(FOCO_KEY); } catch (e) { /* sin almacenamiento */ } }
+const enFoco = (r) => !S.foco || S.foco.has(r);
+let D = null, C = null;
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; }
+function vacio(ul, texto) { ul.replaceChildren(el('li', 'vacio', texto)); }
+const incluye = (r) => (S.ruta ? r === S.ruta : enFoco(r));
+const deRuta = (rows) => rows.filter((x) => incluye(x.Ruta));
+const colorEstado = {'Muy atrasada': 'bad', 'Atrasada': 'warn', 'A tiempo': 'ok', 'Terminada': 'ok', 'Sin iniciar': 'gris'};
+function claseEstado(t) {
+  if (/^no |perdid|fuera|lejos|zona|sin actividad|^alta$/i.test(t)) return 'c-bad';
+  if (/recolectado|recuperado|en ruta|terminó|cerrad|resuel|atendid/i.test(t)) return 'c-ok';
+  if (/pendiente|media/i.test(t)) return 'c-warn';
+  return 'c-gris';
+}
+const chip = (t) => el('span', 'chip ' + claseEstado(t), t);
+
+function calcular() {
+  const E = contexto(D);
+  const seg = calcSeguimiento(E);
+  const ritmo = calcRitmo(E, seg);
+  const unidades = calcUnidades(E, ritmo);
+  const recs = calcRecuperaciones(E);
+  const alr = calcAlertasRuta(E);
+  C = {E, seg, ritmo, unidades, recs, alr};
+}
+
+function render() {
+  if (!C) return;
+  $('cargando').hidden = true;
+  $('actualizado').textContent = D.generado;
+  renderRutas(); renderFoco(); renderAtender(); renderNav();
+  document.querySelectorAll('.vista').forEach((v) => { v.hidden = v.id !== 'vista-' + S.vista; });
+  if (S.vista === 'hoy') { renderRitmo(); renderUnidades(); renderClientes(); renderReportes(); }
+  if (S.vista === 'rec') renderRecuperaciones();
+  if (S.vista === 'alr') renderAlertas();
+}
+
+function nombresRutas() {
+  return Array.from(new Set(D.rutas.map((r) => r.Ruta).concat(C.ritmo.map((r) => r.Ruta)))).sort();
+}
+
+function renderRutas() {
+  const nav = $('rutas');
+  const est = new Map(C.ritmo.map((r) => [r.Ruta, r.Estado]));
+  const todas = nombresRutas();
+  if (S.foco) { S.foco.forEach((r) => { if (!todas.includes(r)) S.foco.delete(r); }); if (!S.foco.size) S.foco = null; }
+  if (S.ruta && !enFoco(S.ruta)) S.ruta = '';
+  const visibles = todas.filter(enFoco);
+  const mk = (label, value) => {
+    const b = el('button');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', S.ruta === value ? 'true' : 'false');
+    if (value && est.has(value)) { const p = el('span', 'punto b-' + colorEstado[est.get(value)]); b.append(p); b.setAttribute('aria-label', label + ', ' + est.get(value)); }
+    b.append(label);
+    b.onclick = () => { S.ruta = value; S.verTodo = false; render(); };
+    return b;
+  };
+  const f = el('button', 'btn-foco', S.foco ? `Foco ${S.foco.size}/${todas.length}` : 'Rutas en foco');
+  f.type = 'button';
+  f.setAttribute('aria-expanded', $('foco').hidden ? 'false' : 'true');
+  f.onclick = () => { $('foco').hidden = !$('foco').hidden; renderFoco(); renderRutas(); };
+  nav.replaceChildren(f, mk(S.foco ? 'Todas en foco' : 'Todas', ''), ...visibles.map((r) => mk(r, r)));
+  const aviso = $('aviso-foco');
+  aviso.hidden = !S.foco;
+  if (S.foco) $('aviso-foco-txt').textContent = `Viendo ${S.foco.size} de ${todas.length} rutas.`;
+}
+
+function renderFoco() {
+  if ($('foco').hidden || !D) return;
+  const est = new Map(C.ritmo.map((r) => [r.Ruta, r.Estado]));
+  $('foco-lista').replaceChildren(...nombresRutas().map((r) => {
+    const l = el('label', 'foco-item');
+    const c = el('input'); c.type = 'checkbox'; c.checked = enFoco(r);
+    c.onchange = () => {
+      const todas = nombresRutas();
+      if (!S.foco) S.foco = new Set(todas);
+      if (c.checked) S.foco.add(r); else S.foco.delete(r);
+      if (S.foco.size === todas.length) S.foco = null;
+      if (S.foco && !S.foco.size) { c.checked = true; S.foco.add(r); return; }
+      guardarFoco(); render();
+    };
+    l.append(c);
+    if (est.has(r)) l.append(el('span', 'punto b-' + colorEstado[est.get(r)]));
+    l.append(el('span', null, r));
+    return l;
+  }));
+}
+
+function renderAtender() {
+  const items = calcAtender(C.E, C.ritmo, C.unidades, C.recs, C.alr, D.alertas, incluye);
+  $('atender').hidden = false;
+  const alta = items.filter((x) => x.Prioridad === 'Alta').length;
+  $('atender-n').textContent = items.length ? `${items.length} · ${alta} alta${alta === 1 ? '' : 's'}` : '';
+  const ul = $('atender-lista');
+  if (!items.length) { vacio(ul, 'Todo en orden: no hay pendientes urgentes.'); $('atender-mas').hidden = true; return; }
+  const mostrar = S.verTodo ? items : items.slice(0, 4);
+  ul.replaceChildren(...mostrar.map((x) => {
+    const li = el('li', 'item ' + (x.Prioridad === 'Alta' ? 'alta' : 'media'));
+    const t = el('div', 't'); t.append(el('span', null, x.Tipo + ' · ' + x.Ruta), chip(x.Prioridad));
+    li.append(t, el('div', 'd', x['Qué pasa']), el('div', 'h', '→ ' + x['Qué hacer']));
+    return li;
+  }));
+  $('atender-mas').hidden = items.length <= 4 || S.verTodo;
+  $('atender-mas').textContent = `Ver los ${items.length}`;
+}
+
+function resumenes() {
+  const seg = deRuta(C.seg).filter((x) => x.Estado !== 'Fuera de programa');
+  const vis = seg.filter((x) => x.Estado !== 'Pendiente').length;
+  const recs = deRuta(C.recs);
+  const recu = recs.filter((x) => x.Estado === 'Recuperado').length;
+  const dias = S.alr7 ? 6 : 1;
+  const alr = deRuta(C.alr).filter((x) => x['Días atrás'] <= dias);
+  const hoja = deRuta(D.alertas).filter(abierta).length;
+  return {
+    dia: {prog: seg.length, vis, pct: seg.length ? Math.round((vis / seg.length) * 100) : null},
+    rec: {total: recs.length, recu, pend: recs.filter((x) => x.Estado === 'Pendiente').length, perd: recs.filter((x) => x.Estado === 'Visita perdida').length,
+      manana: recs.filter((x) => x['Se pierde en (días)'] === 1).length, pct: recs.length ? Math.round((recu / recs.length) * 100) : null},
+    alr: {lista: alr, total: alr.length + hoja, hoja}
+  };
+}
+
+function renderNav() {
+  const r = resumenes();
+  $('nav-hoy').textContent = r.dia.pct === null ? '—' : r.dia.pct + '%';
+  $('nav-hoy-barra').style.width = (r.dia.pct || 0) + '%';
+  $('nav-rec').textContent = r.rec.pct === null ? '—' : r.rec.pct + '%';
+  $('nav-rec-barra').style.width = (r.rec.pct || 0) + '%';
+  $('nav-alr').textContent = String(r.alr.total);
+  $('nav-alr').classList.toggle('alerta-num', r.alr.total > 0);
+  document.querySelectorAll('.abajo button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.vista === S.vista ? 'true' : 'false'));
+}
+
+function renderRitmo() {
+  const cont = $('ritmo');
+  const rows = deRuta(C.ritmo);
+  if (!rows.length) { cont.replaceChildren(el('p', 'vacio', S.ruta ? 'Esta ruta no tiene clientes programados hoy.' : 'No hay clientes programados hoy.')); return; }
+  cont.replaceChildren(...rows.map((r) => {
+    const f = el('div', 'fila-ritmo');
+    const nombre = el('span', 'r'); nombre.append(r.Ruta + ' '); nombre.append(el('span', 'chip ' + claseEstado(r.Estado === 'A tiempo' || r.Estado === 'Terminada' ? 'recolectado' : r.Estado === 'Atrasada' ? 'pendiente' : r.Estado === 'Muy atrasada' ? 'perdida' : ''), r.Estado));
+    const v = el('span', 'v', `${r['Avance %']}%${r['Esperado %'] === null ? '' : ' · debería ' + r['Esperado %'] + '%'} · faltan ${r.Faltan}`);
+    const barra = el('div', 'barra');
+    barra.setAttribute('role', 'img');
+    barra.setAttribute('aria-label', `${r.Ruta}: ${r['Avance %']}% de avance${r['Esperado %'] === null ? '' : ', debería ir en ' + r['Esperado %'] + '%'}`);
+    const fill = el('span', 'b-' + colorEstado[r.Estado]); fill.style.width = r['Avance %'] + '%';
+    barra.append(fill);
+    if (r['Esperado %'] !== null) { const m = el('i', 'marca-esperado'); m.style.left = `calc(${r['Esperado %']}% - 1px)`; barra.append(m); }
+    f.append(nombre, v, barra);
+    return f;
+  }));
+}
+
+function renderUnidades() {
+  const ul = $('unidades');
+  const rows = deRuta(C.unidades);
+  if (!rows.length) { vacio(ul, 'Ninguna unidad ha iniciado turno hoy.'); return; }
+  ul.replaceChildren(...rows.map((u) => {
+    const li = el('li', 'item ' + (u.Estado === 'Sin actividad' ? 'bad' : 'ok'));
+    const t = el('div', 't'); t.append(el('span', null, `${u.Unidad} · ${u.Ruta}`), chip(u.Estado));
+    li.append(t, el('div', 'h', `${u.Operador || 'Sin operador'} · turno ${u['Inicio de turno'] || '—'} · último registro ${u['Último registro'] || '—'} · ${u['Minutos sin registrar'] ?? '—'} min sin registrar · ${u['Servicios hoy']} servicios`));
+    return li;
+  }));
+}
+
+function renderClientes() {
+  const ul = $('clientes');
+  if (!S.ruta) { vacio(ul, 'Elige una ruta arriba para ver sus clientes de hoy en orden.'); return; }
+  const rows = deRuta(C.seg);
+  if (!rows.length) { vacio(ul, 'Esta ruta no tiene clientes programados hoy.'); return; }
+  ul.replaceChildren(...rows.map((x) => {
+    const li = el('li', 'item ' + (x.Estado === 'Recolectado' ? 'ok' : x.Estado === 'Pendiente' ? '' : 'bad'));
+    li.append(el('span', 'n', x.Orden === null ? '·' : String(x.Orden)));
+    const c = el('span', 'c', x.Cliente);
+    if (x['Visita #'] !== null) {
+      const fuera = x['Lugar en la lista'] && x['Visita #'] !== x['Lugar en la lista'];
+      c.append(el('span', fuera ? 'fuera' : 'h', `  · visita ${x['Visita #']}${x.Hora ? ' a las ' + x.Hora : ''}`));
+    }
+    li.append(c, chip(x.Estado));
+    return li;
+  }));
+}
+
+function renderReportes() {
+  const fila = (D.indicadores || []).find((r) => String(r.Periodo || '').indexOf(S.periodo) === 0);
+  const campos = ['Servicios', 'Recolectados', 'No recolectados', 'Recuperados', 'kg', 'Volumen m³'];
+  $('indicadores').replaceChildren(...campos.map((k) => { const d = el('div', 'kpi'); d.append(el('div', 'l', k), el('div', 'v', fila && typeof fila[k] === 'number' ? nf.format(fila[k]) : '—')); return d; }));
+  document.querySelectorAll('#periodos button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === S.periodo ? 'true' : 'false'));
+  const ul = $('cumplimiento7d');
+  const rows = deRuta(D.cumplimiento7d || []);
+  if (!rows.length) { vacio(ul, 'Todavía no hay días completos registrados con la app.'); return; }
+  ul.replaceChildren(...rows.map((r) => {
+    const p = r['Porcentaje final'];
+    const li = el('li', 'item ' + (typeof p !== 'number' ? '' : p >= 95 ? 'ok' : p >= 80 ? 'warn' : 'bad'));
+    li.append(el('span', 'c', r.Ruta), el('span', 'h', `${r['Porcentaje en su día'] ?? '—'}% en su día · ${p ?? '—'}% final`));
+    return li;
+  }));
+}
+
+function renderRecuperaciones() {
+  const r = resumenes().rec;
+  $('rec-barra').style.width = (r.pct || 0) + '%';
+  $('rec-texto').textContent = r.total ? `${r.pct}% recuperado: ${r.recu} de ${r.total} servicios por recuperar (últimos 30 días).` : 'No hay servicios por recuperar en los últimos 30 días.';
+  const k = [['Se pierden mañana', r.manana, 'c-bad'], ['Pendientes', r.pend, 'c-warn'], ['Visitas perdidas', r.perd, 'c-bad'], ['Recuperadas', r.recu, 'c-ok']];
+  $('rec-kpis').replaceChildren(...k.map(([l, v, c]) => { const d = el('div', 'kpi'); d.append(el('div', 'l', l), el('div', 'v ' + (v > 0 ? c : ''), String(v))); return d; }));
+  document.querySelectorAll('#rec-filtro button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.f === S.recF ? 'true' : 'false'));
+  const ul = $('recuperaciones');
+  const rows = deRuta(C.recs).filter((x) => !S.recF || x.Estado === S.recF);
+  if (!rows.length) { vacio(ul, C.recs.length ? 'Sin servicios en este filtro.' : 'Sin servicios por recuperar. El seguimiento empieza con el primer servicio registrado.'); return; }
+  ul.replaceChildren(...rows.slice(0, 200).map((x) => {
+    const urg = x['Se pierde en (días)'] === 1 || x.Estado === 'Visita perdida';
+    const li = el('li', 'item ' + (x.Estado === 'Recuperado' ? 'ok' : urg ? 'bad' : 'warn'));
+    const t = el('div', 't'); t.append(el('span', null, x.Cliente), chip(x.Estado));
+    let detalle = `${x.Ruta} · programado ${x['Fecha programada']} · ${x['Días de atraso']} día${x['Días de atraso'] === 1 ? '' : 's'} de atraso`;
+    if (x['Se pierde en (días)'] !== null) detalle += ` · se pierde en ${x['Se pierde en (días)']} día${x['Se pierde en (días)'] === 1 ? '' : 's'}`;
+    if (x['Recuperado el']) detalle += ` · recuperado el ${x['Recuperado el']}`;
+    li.append(t, el('div', 'h', detalle), el('div', 'h', x.Motivo));
+    return li;
+  }));
+}
+
+function renderAlertas() {
+  const r = resumenes().alr;
+  document.querySelectorAll('#alr-ventana button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.v === '7') === S.alr7 ? 'true' : 'false'));
+  document.querySelectorAll('#alr-filtro button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.f === S.alrF ? 'true' : 'false'));
+  const ul = $('alertas-ruta');
+  const rows = r.lista.filter((x) => !S.alrF || x.Tipo === S.alrF);
+  if (!rows.length) vacio(ul, 'Sin alertas de recorrido en este periodo.');
+  else ul.replaceChildren(...rows.map((x) => {
+    const li = el('li', 'item ' + (x.Tipo === 'Fuera de orden' ? 'warn' : 'bad'));
+    const t = el('div', 't'); t.append(el('span', null, `${x.Ruta} · ${x.Unidad || 'sin unidad'}`), chip(x.Tipo));
+    li.append(t, el('div', 'd', x.Detalle), el('div', 'h', `${x.Jornada}${x.Hora ? ' ' + x.Hora : ''}`));
+    return li;
+  }));
+  const ulh = $('alertas-hoja');
+  const hoja = deRuta(D.alertas).slice().reverse().slice(0, 15);
+  if (!hoja.length) vacio(ulh, 'Sin alertas registradas.');
+  else ulh.replaceChildren(...hoja.map((a) => {
+    const li = el('li', 'item ' + (abierta(a) ? 'bad' : 'ok'));
+    const t = el('div', 't'); t.append(el('span', null, `${a.Tipo || 'Alerta'} · ${a.Ruta || ''}`), chip(a.Estado || 'Sin estado'));
+    li.append(t, el('div', 'd', a['Detalle para la oficina'] || ''), el('div', 'h', `${a.Creada || ''} · ${a.Unidad || ''}`));
+    return li;
+  }));
+  const ulc = $('combustible');
+  const comb = deRuta(D.combustible).slice().reverse().slice(0, 15);
+  if (!comb.length) vacio(ulc, 'Sin eventos de combustible detectados.');
+  else ulc.replaceChildren(...comb.map((c) => {
+    const li = el('li', 'item warn');
+    li.append(el('div', 't', `${c.Unidad || ''} · ${c.Litros || '—'} L`), el('div', 'h', `${c.Detectado || ''} · ${c.Resultado || ''} · ${c.Ruta || ''}`));
+    return li;
+  }));
+}
+
+/* ---------- Conexión con Apps Script (v2: la app vive en GitHub Pages) ---------- */
+// Pega aquí la URL de la aplicación web de Apps Script (la que termina en /exec).
+const API = 'https://script.google.com/macros/s/AKfycbwBCwLEddIUbIm4gYCBtKpHyVO5pDWE70T-J5d4SQTjxX3ZSXifaCB29C-l6yD0SunpWA/exec';
+const K_PIN = 'rsu-pin', K_DISP = 'rsu-disp', K_DATOS = 'rsu-datos';
+const leer = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const escribir = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } };
+function dispositivo() { let d = leer(K_DISP); if (!d) { d = 'm' + Math.random().toString(36).slice(2, 10); escribir(K_DISP, d); } return d; }
+
+async function srv(fn, extra) {
+  if (navigator.onLine === false) throw new Error('Sin señal');
+  const ctl = window.AbortController ? new AbortController() : null;
+  const t = setTimeout(() => ctl && ctl.abort(), 45000);
+  let j = null;
+  try {
+    const res = await fetch(API, { method: 'POST', redirect: 'follow', signal: ctl ? ctl.signal : undefined,
+      body: JSON.stringify(Object.assign({ fn: fn, pin: leer(K_PIN), disp: dispositivo() }, extra || {})) });
+    j = await res.json();
+  } catch (e) { throw new Error('Sin señal'); }
+  finally { clearTimeout(t); }
+  if (!j || !j.ok) throw new Error((j && j.error) || 'Error del servidor');
+  return j.r;
+}
+
+let cargando = false;
+function mostrarDatos(d, guardados) {
+  D = d; calcular(); render();
+  $('actualizado').textContent = d.generado + (guardados ? ' · actualizando…' : '');
+}
+
+/* forzar = true: el botón ↻ pide leer la hoja en ese momento, sin usar lo guardado en el servidor. */
+async function cargar(forzar) {
+  if (cargando || !leer(K_PIN)) return;
+  cargando = true;
+  $('btn-actualizar').classList.add('girando');
+  try {
+    const d = await srv('datos', { forzar: forzar === true });
+    escribir(K_DATOS, JSON.stringify(d));
+    $('error').hidden = true;
+    mostrarDatos(d, false);
+  } catch (e) {
+    if (/PIN|intentos/.test(e.message)) { escribir(K_PIN, null); escribir(K_DATOS, null); pedirPin(e.message); }
+    else {
+      $('cargando').hidden = true;
+      $('error').hidden = false;
+      $('error').textContent = e.message === 'Sin señal'
+        ? 'Sin señal. ' + (D ? 'Muestro los últimos datos guardados.' : 'Conéctate a internet e intenta de nuevo.')
+        : 'No se pudieron leer los datos: ' + e.message + '.';
+      if (D) $('actualizado').textContent = D.generado + ' · sin actualizar';
+    }
+  } finally {
+    cargando = false;
+    $('btn-actualizar').classList.remove('girando');
+  }
+}
+
+function pedirPin(msg) {
+  $('pin').hidden = false;
+  $('pin-msg').textContent = msg || '';
+  $('pin-input').value = '';
+  setTimeout(() => $('pin-input').focus(), 60);
+}
+
+async function entrar(ev) {
+  ev.preventDefault();
+  const p = $('pin-input').value.trim();
+  if (!p) { $('pin-msg').textContent = 'Escribe tu PIN.'; return; }
+  $('pin-btn').disabled = true;
+  $('pin-msg').textContent = 'Revisando…';
+  escribir(K_PIN, p);
+  try {
+    await srv('entrar');
+    $('pin').hidden = true;
+    cargar();
+  } catch (e) {
+    escribir(K_PIN, null);
+    $('pin-msg').textContent = e.message === 'Sin señal' ? 'Sin señal. Intenta de nuevo con internet.' : e.message;
+  } finally {
+    $('pin-btn').disabled = false;
+  }
+}
+
+function iniciar() {
+  if (!leer(K_PIN)) { pedirPin(''); return; }
+  try { const g = JSON.parse(leer(K_DATOS) || 'null'); if (g && g.rutas) mostrarDatos(g, true); } catch (e) { /* sin datos guardados */ }
+  cargar();
+}
+
+$('pin-form').addEventListener('submit', entrar);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+document.querySelectorAll('.lim').forEach((s) => { s.textContent = String(LIM[s.dataset.k]); });
+$('btn-actualizar').addEventListener('click', () => cargar(true));
+$('atender-mas').addEventListener('click', () => { S.verTodo = true; renderAtender(); });
+document.querySelectorAll('.abajo button').forEach((b) => b.addEventListener('click', () => { S.vista = b.dataset.vista; render(); const v = $('vista-' + S.vista); if (v) v.scrollIntoView({behavior: 'smooth', block: 'start'}); }));
+document.querySelectorAll('#periodos button').forEach((b) => b.addEventListener('click', () => { S.periodo = b.dataset.p; renderReportes(); }));
+document.querySelectorAll('#rec-filtro button').forEach((b) => b.addEventListener('click', () => { S.recF = b.dataset.f; renderRecuperaciones(); }));
+document.querySelectorAll('#alr-ventana button').forEach((b) => b.addEventListener('click', () => { S.alr7 = b.dataset.v === '7'; renderNav(); renderAlertas(); }));
+document.querySelectorAll('#alr-filtro button').forEach((b) => b.addEventListener('click', () => { S.alrF = b.dataset.f; renderAlertas(); }));
+$('foco-listo').addEventListener('click', () => { $('foco').hidden = true; renderRutas(); });
+$('foco-todas').addEventListener('click', () => { S.foco = null; guardarFoco(); render(); });
+$('foco-ninguna').addEventListener('click', () => { S.foco = new Set(); renderFoco(); });
+$('foco-ver-todas').addEventListener('click', () => { S.foco = null; S.ruta = ''; guardarFoco(); render(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D) cargar(); });
+setInterval(() => { if (document.visibilityState === 'visible') cargar(); }, LIM.recargaMin * 60 * 1000);
+iniciar();
+</script>
 </body>
 </html>
