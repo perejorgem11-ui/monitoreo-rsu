@@ -23,6 +23,7 @@
     --warn: #B7791F; --warn-bg: #FBF1DE; --warn-tx: #8A5A12;
     --bad: #B23B3B; --bad-bg: #F8E4E4; --bad-tx: #8E2C2C;
     --neutro: #8A94A3; --neutro-bg: #ECEFF3; --neutro-tx: #4A5462;
+    --gps: #6B3FC0; --gps-tx: #FFFFFF; --gps-suave: #F1EAFB;
     --sombra: 0 1px 2px rgba(31, 42, 55, .06);
     --radio: 14px;
     --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -36,6 +37,7 @@
       --warn: #D3A257; --warn-bg: #3A2E18; --warn-tx: #EBCB91;
       --bad: #D9736F; --bad-bg: #3A1E1E; --bad-tx: #F2B0AD;
       --neutro: #7D8899; --neutro-bg: #262D37; --neutro-tx: #C2CAD5;
+      --gps: #A98BF0; --gps-tx: #1B1230; --gps-suave: #2A2140;
       --sombra: none;
       color-scheme: dark;
     }
@@ -89,6 +91,10 @@
   .e-bad { background: var(--bad-bg); color: var(--bad-tx); }
   .e-neutro { background: var(--neutro-bg); color: var(--neutro-tx); }
   .e-info { background: var(--primario-claro); color: var(--primario-2); }
+  /* Visitado sin registro (GPS de NOVO): color llamativo a propósito, relleno sólido */
+  .e-gps { background: var(--gps); color: var(--gps-tx); }
+  .cliente.sin-registro { background: var(--gps-suave); box-shadow: inset 4px 0 0 var(--gps); border-radius: 8px; }
+  .cliente .c small.gps, .ruta-card .linea.gps { color: var(--gps); font-weight: 600; }
 
   /* Tarjetas de ruta */
   .ruta-card { width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 12px 14px; display: flex; flex-direction: column; gap: 7px; box-shadow: var(--sombra); }
@@ -108,6 +114,17 @@
   .volver { align-self: flex-start; border: 0; background: none; color: var(--primario-2); font-weight: 600; padding: 4px 0; }
   .detalle-cab { display: flex; flex-direction: column; gap: 8px; }
   .detalle-cab .t { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  /* Cuadros del día (tocar = lista) */
+  .cuadros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .cuadro { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--linea); background: var(--panel); text-align: left; font: inherit; color: var(--fg); box-shadow: var(--sombra); cursor: pointer; }
+  .cuadro .v { font-family: var(--display); font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .cuadro .l { font-size: 12px; font-weight: 600; }
+  .cuadro.c-ok { box-shadow: inset 0 4px 0 var(--ok); } .cuadro.c-ok .l { color: var(--ok-tx); }
+  .cuadro.c-warn { box-shadow: inset 0 4px 0 var(--warn); } .cuadro.c-warn .l { color: var(--warn-tx); }
+  .cuadro.c-gps { background: var(--gps); border-color: var(--gps); color: var(--gps-tx); } .cuadro.c-gps .l { color: var(--gps-tx); }
+  .cuadro.activo { outline: 3px solid var(--primario-2); outline-offset: 1px; }
+  .grupo-ruta { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 10px 4px 6px; margin-top: 6px; background: none; border: 0; border-bottom: 2px solid var(--linea); font: inherit; font-weight: 600; color: var(--fg); text-align: left; cursor: pointer; }
+  .grupo-ruta .nota { color: var(--primario-2); font-weight: 600; }
   .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   @media (min-width: 520px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .kpi { background: var(--bg); border-radius: 10px; padding: 9px 10px; min-width: 0; }
@@ -257,6 +274,7 @@
     <!-- Vista: Rutas (lista) -->
     <section class="vista" id="vista-rutas" hidden>
       <p class="resumen-dia" id="resumen-dia"></p>
+      <div class="cuadros" id="cuadros"></div>
       <div class="lista" id="lista-rutas"></div>
       <details class="tarjeta reportes">
         <summary>Reportes de la pestaña Resumen</summary>
@@ -274,6 +292,14 @@
     </section>
 
     <!-- Vista: detalle de una ruta -->
+    <section class="vista" id="vista-lista" hidden>
+      <button type="button" class="volver" id="volver-lista">‹ Todas las rutas</button>
+      <div class="cuadros" id="cuadros-lista"></div>
+      <div class="tarjeta">
+        <div class="cab"><h3 id="lista-titulo"></h3><span class="nota" id="lista-nota"></span></div>
+        <div id="lista-clientes"></div>
+      </div>
+    </section>
     <section class="vista" id="vista-ruta" hidden>
       <button type="button" class="volver" id="volver">‹ Todas las rutas</button>
       <section class="tarjeta detalle-cab" id="detalle-cab"></section>
@@ -429,7 +455,7 @@ const nf = new Intl.NumberFormat('es-MX', {maximumFractionDigits: 1});
 function contexto(d) {
   const hoy = d.hora < 6 ? addDays(d.fecha, -1) : d.fecha;
   const ahora = d.hora * 60 + d.minuto + (d.hora < 6 ? 1440 : 0);
-  return {hoy, ahora, rutas: d.rutas, servicios: d.servicios, turnos: d.turnos};
+  return {hoy, ahora, rutas: d.rutas, servicios: d.servicios, turnos: d.turnos, novo: d.novo && d.novo.jornada === hoy ? d.novo : null};
 }
 
 function calcSeguimiento(E) {
@@ -478,6 +504,50 @@ function calcSeguimiento(E) {
   return out;
 }
 
+/* ---------- Visitas por GPS (NOVO) ----------
+   Unidad de cada ruta: la del turno de hoy; si esa unidad no tocó ningún cliente de la ruta (o la ruta no usa la app),
+   la unidad que tocó más clientes distintos de la ruta (mínimo 2). Un cliente sin registro en la app pero con
+   visita a su geocerca por esa unidad queda como «Visitado sin registro». */
+const normU = (u) => String(u || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().replace(/\b0+(\d)/g, '$1');
+const normC = (c) => String(c || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+function aplicarGps(E, seg) {
+  const gps = {unidadRuta: new Map(), actualizado: E.novo ? E.novo.actualizado : null};
+  if (!E.novo) return gps;
+  const porCliente = new Map();   // cliente normalizado → visitas
+  E.novo.visitas.forEach(([unidad, clientes, geocerca, ent, sal, min]) => {
+    (Array.isArray(clientes) ? clientes : [clientes]).forEach((cl) => {
+      const k = normC(cl); if (!porCliente.has(k)) porCliente.set(k, []);
+      porCliente.get(k).push({unidad, u: normU(unidad), geocerca, ent, sal, min});
+    });
+  });
+  const turnoU = new Map();
+  E.turnos.filter((t) => t.Jornada === E.hoy && t.Unidad).forEach((t) => { if (!turnoU.has(t.Ruta)) turnoU.set(t.Ruta, new Set()); turnoU.get(t.Ruta).add(normU(t.Unidad)); });
+  const rutas = new Map();
+  seg.forEach((x) => { if (x.Estado !== 'Fuera de programa') { if (!rutas.has(x.Ruta)) rutas.set(x.Ruta, []); rutas.get(x.Ruta).push(x); } });
+  for (const [ruta, filas] of rutas) {
+    const cuenta = new Map();
+    filas.forEach((x) => new Set((porCliente.get(normC(x.Cliente)) || []).map((v) => v.u)).forEach((uu) => cuenta.set(uu, (cuenta.get(uu) || 0) + 1)));
+    let us = Array.from(turnoU.get(ruta) || []).filter((uu) => cuenta.get(uu));
+    let porTurno = true;
+    if (!us.length) {
+      porTurno = false;
+      const top = Array.from(cuenta).sort((a, b) => b[1] - a[1])[0];
+      if (top && top[1] >= 2) us = [top[0]];
+    }
+    if (!us.length) continue;
+    const nombre = (porCliente.get(normC(filas.find((x) => (porCliente.get(normC(x.Cliente)) || []).some((v) => v.u === us[0]))?.Cliente)) || []).find((v) => v.u === us[0]);
+    gps.unidadRuta.set(ruta, {unidad: nombre ? nombre.unidad : us[0], porTurno, coincidencias: cuenta.get(us[0]) || 0});
+    filas.forEach((x) => {
+      const vs = (porCliente.get(normC(x.Cliente)) || []).filter((v) => us.includes(v.u)).sort((a, b) => a.ent.localeCompare(b.ent));
+      if (!vs.length) return;
+      const tot = vs.reduce((a, v) => a + (v.min || 0), 0);
+      x.gps = {unidad: vs[0].unidad, ent: vs[0].ent, sal: vs[vs.length - 1].sal, min: tot, veces: vs.length, dentro: vs.some((v) => !v.sal)};
+      if (x.Estado === 'Pendiente') { x.Estado = 'Visitado sin registro'; x.Hora = vs[0].ent; }
+    });
+  }
+  return gps;
+}
+
 function calcRitmo(E, seg) {
   const g = new Map();
   seg.forEach((x) => { if (x.Estado === 'Fuera de programa') return; if (!g.has(x.Ruta)) g.set(x.Ruta, {p: 0, v: 0}); const o = g.get(x.Ruta); o.p++; if (x.Estado !== 'Pendiente') o.v++; });
@@ -485,6 +555,7 @@ function calcRitmo(E, seg) {
   const marcar = (ruta, m) => { if (m !== null && (!inicio.has(ruta) || m < inicio.get(ruta))) inicio.set(ruta, m); };
   E.turnos.filter((t) => t.Jornada === E.hoy).forEach((t) => marcar(t.Ruta, minDe(t.Inicio, E.hoy)));
   E.servicios.forEach((s) => { if (jornada(s['Fecha del servicio']) === E.hoy) marcar(s.Ruta, minDe(s['Fecha del servicio'], E.hoy)); });
+  seg.forEach((x) => { if (x.gps) { const [h, m] = x.gps.ent.split(':').map(Number); marcar(x.Ruta, h * 60 + m + (h < 6 ? 1440 : 0)); } });
   const rank = {'Muy atrasada': 0, 'Atrasada': 1, 'Sin iniciar': 2, 'A tiempo': 3, 'Terminada': 4};
   const out = [];
   for (const [ruta, o] of g) {
@@ -504,7 +575,14 @@ function calcRitmo(E, seg) {
   return out.sort((a, b) => rank[a.Estado] - rank[b.Estado] || ((a['Avance %'] - (a['Esperado %'] ?? a['Avance %'])) - (b['Avance %'] - (b['Esperado %'] ?? b['Avance %']))));
 }
 
-function calcUnidades(E, ritmo) {
+function calcUnidades(E, ritmo, seg) {
+  // última actividad por GPS de cada unidad en cualquier cliente (salida de la geocerca, o ahora si sigue dentro)
+  const gpsUlt = new Map();
+  ((E.novo && E.novo.visitas) || []).forEach(([unidad, , , , sal]) => {
+    let m = E.ahora;
+    if (sal) { const [h, mi] = sal.split(':').map(Number); m = h * 60 + mi + (h < 6 ? 1440 : 0); }
+    const k = normU(unidad); if (!gpsUlt.has(k) || m > gpsUlt.get(k)) gpsUlt.set(k, m);
+  });
   const turno = new Map();
   E.turnos.filter((t) => t.Jornada === E.hoy && t.Unidad).forEach((t) => {
     const m = minDe(t.Inicio, E.hoy), prev = turno.get(t.Unidad);
@@ -522,7 +600,9 @@ function calcUnidades(E, ritmo) {
   const out = [];
   for (const [unidad, {t, primero}] of turno) {
     const u = ult.has(unidad) ? ult.get(unidad) : null;
-    const desde = u !== null ? u : primero;
+    const g = gpsUlt.has(normU(unidad)) ? gpsUlt.get(normU(unidad)) : null;
+    const act = u === null ? g : g === null ? u : Math.max(u, g);
+    const desde = act !== null ? act : primero;
     const sin = desde === null ? null : Math.max(0, E.ahora - desde);
     let estado = 'En ruta';
     if (estadoRuta.get(t.Ruta) === 'Terminada') estado = 'Terminó';
@@ -619,9 +699,19 @@ function calcAlertasRuta(E) {
 
 const abierta = (a) => !/cerrad|resuel|atendid/i.test(String(a.Estado || ''));
 
-function calcAtender(E, ritmo, unidades, recs, alr, alertasHoja, incluyeRuta, ro) {
+function calcAtender(E, ritmo, unidades, recs, alr, alertasHoja, incluyeRuta, ro, seg, gps) {
   const out = [];
   const add = (p, tipo, r, que, hacer) => { if (incluyeRuta(r)) out.push({Prioridad: p, Tipo: tipo, Ruta: r, 'Qué pasa': que, 'Qué hacer': hacer}); };
+  if (seg && gps) {
+    const g = new Map();
+    seg.filter((x) => x.Estado === 'Visitado sin registro').forEach((x) => { if (!g.has(x.Ruta)) g.set(x.Ruta, []); g.get(x.Ruta).push(x); });
+    for (const [r, xs] of g) {
+      const ur = gps.unidadRuta.get(r), tHoy = E.turnos.filter((t) => t.Jornada === E.hoy);
+      const op = ((ur && tHoy.filter((t) => normU(t.Unidad) === normU(ur.unidad)).pop()) || tHoy.filter((t) => t.Ruta === r).pop() || {}).Operador;
+      add('Alta', 'Visitado sin registro', r, `${ur ? ur.unidad : 'La unidad'} entró a ${xs.length} cliente${xs.length === 1 ? '' : 's'} sin registrarlo en la app: ${xs.slice(0, 4).map((x) => x.Cliente + ' ' + x.gps.ent).join(', ')}${xs.length > 4 ? '…' : ''}.`,
+        `Llamar ${op ? 'a ' + op : 'al operador'}: ¿hizo el servicio y no lo registró, o solo pasó por la zona?`);
+    }
+  }
   ritmo.forEach((r) => {
     if (r.Estado === 'Muy atrasada') add('Alta', 'Ruta atrasada', r.Ruta, `Lleva ${r['Avance %']}% y por la hora debería ir en ${r['Esperado %']}%. Faltan ${r.Faltan} clientes.`, 'Llamar al operador; si no alcanza, mandar apoyo de otra ruta.');
     else if (r.Estado === 'Atrasada') add('Media', 'Ruta atrasada', r.Ruta, `Lleva ${r['Avance %']}% y debería ir en ${r['Esperado %']}%. Faltan ${r.Faltan} clientes.`, 'Confirmar con el operador que terminará a tiempo.');
@@ -645,6 +735,7 @@ function calcAtender(E, ritmo, unidades, recs, alr, alertasHoja, incluyeRuta, ro
   if (ro && incluyeRuta('R_ROLLOFF')) {
     const lista = (xs) => xs.map((r) => r.Cliente).slice(0, 4).join(', ') + (xs.length > 4 ? '…' : '');
     if (ro.sinChofer.length) out.push({Prioridad: 'Alta', Tipo: 'Roll Off sin chofer', Ruta: 'R_ROLLOFF', 'Qué pasa': `${ro.sinChofer.length} servicio${ro.sinChofer.length === 1 ? '' : 's'} de hoy sin chofer: ${lista(ro.sinChofer)}.`, 'Qué hacer': 'Asígnalos en Rutas ▸ R_ROLLOFF.'});
+    if (ro.noSePudo.length) out.push({Prioridad: 'Alta', Tipo: 'Roll Off «No se pudo»', Ruta: 'R_ROLLOFF', 'Qué pasa': `${ro.noSePudo.length} servicio${ro.noSePudo.length === 1 ? '' : 's'} sin realizar: ${ro.noSePudo.map((r) => r.Cliente + (r.Nota ? ' (' + r.Nota + ')' : '')).slice(0, 4).join(', ')}${ro.noSePudo.length > 4 ? '…' : ''}.`, 'Qué hacer': 'Reprogramarlo (nueva fila o Estado = Pendiente) o marcarlo como Cancelado en la hoja.'});
     if (ro.atrasados.length) out.push({Prioridad: 'Alta', Tipo: 'Roll Off de días anteriores', Ruta: 'R_ROLLOFF', 'Qué pasa': `${ro.atrasados.length} servicio${ro.atrasados.length === 1 ? '' : 's'} de días anteriores ${ro.atrasados.length === 1 ? 'sigue pendiente' : 'siguen pendientes'}: ${lista(ro.atrasados)}.`, 'Qué hacer': 'Programarlos hoy o marcarlos como Cancelado en la hoja.'});
   }
   return out.sort((a, b) => (a.Prioridad === b.Prioridad ? 0 : a.Prioridad === 'Alta' ? -1 : 1));
@@ -656,14 +747,17 @@ function calcRollOff(E, filas) {
   const todos = (filas || []).map((r) => Object.assign({}, r, {F: fecha(r.Fecha), Estado: String(r.Estado || 'Pendiente').trim() || 'Pendiente'}));
   const hoy = todos.filter((r) => r.F === E.hoy && r.Estado !== 'Cancelado');
   const sinChofer = hoy.filter((r) => !String(r.Chofer || '').trim() && r.Estado === 'Pendiente');
-  const atrasados = todos.filter((r) => r.F && r.F < E.hoy && r.Estado === 'Pendiente');
+  const hace7 = addDays(E.hoy, -7);   // igual que la app de los choferes: 7 días de atraso
+  const atrasados = todos.filter((r) => r.F && r.F < E.hoy && r.F >= hace7 && r.Estado === 'Pendiente');
+  // «No se pudo»: hoy y los últimos 7 días, para reprogramarlos o cancelarlos
+  const noSePudo = todos.filter((r) => r.F && r.F <= E.hoy && r.F >= hace7 && /^no se pudo$/i.test(r.Estado));
   const hechos = hoy.filter((r) => r.Estado === 'Hecho').length;
-  return {hoy, sinChofer, atrasados, hechos, total: hoy.length};
+  return {hoy, sinChofer, atrasados, noSePudo, hechos, total: hoy.length};
 }
 
 /* ---------- Estado de la pantalla ---------- */
 // vista: 'rutas' | 'rec' | 'alr'. Con vista 'rutas' y una ruta elegida se ve el detalle de esa ruta.
-const S = {ruta: '', vista: 'rutas', recF: '', alrF: '', alr7: false, periodo: 'Hoy', foco: null};
+const S = {ruta: '', lista: '', vista: 'rutas', recF: '', alrF: '', alr7: false, periodo: 'Hoy', foco: null};
 const ROLLOFF = 'R_ROLLOFF';
 // Rutas en foco: null = todas. Se guardan en este celular.
 const FOCO_KEY = 'rsu-rutas-foco';
@@ -679,10 +773,11 @@ const incluye = (r) => (S.ruta ? r === S.ruta : enFoco(r));
 const deRuta = (rows) => rows.filter((x) => incluye(x.Ruta));
 
 /* ---------- Etiquetas de estado: ícono + palabra ---------- */
-const ICONO = {ok: '✓', warn: '⏱', bad: '!', neutro: '○', info: '●'};
+const ICONO = {ok: '✓', warn: '⏱', bad: '!', neutro: '○', info: '●', gps: '◎'};
 function etq(texto, tipo, icono) { return el('span', 'etq e-' + tipo, (icono || ICONO[tipo]) + ' ' + texto); }
 function tipoDe(t) {
   t = String(t || '');
+  if (/sin registro/i.test(t)) return 'gps';
   if (/^no |perdid|sin actividad|detenid|muy atrasad|^alta$|sin chofer|lejos|zona|fuera de la ruta/i.test(t)) return 'bad';
   if (/recolectado|recuperado|hecho|terminó|terminada|en ruta|cerrad|resuel|atendid/i.test(t)) return 'ok';
   if (/pendiente|atrasad|^media$|fuera de programa|fuera de orden/i.test(t)) return 'warn';
@@ -709,18 +804,19 @@ function tocaDia(r, d) {   // días marcados, sin contar suspensiones
 function calcular() {
   const E = contexto(D);
   const seg = calcSeguimiento(E);
+  const gps = aplicarGps(E, seg);
   const ritmo = calcRitmo(E, seg);
-  const unidades = calcUnidades(E, ritmo);
+  const unidades = calcUnidades(E, ritmo, seg);
   const recs = calcRecuperaciones(E);
   const alr = calcAlertasRuta(E);
   const ro = calcRollOff(E, D.rolloff);
-  C = {E, seg, ritmo, unidades, recs, alr, ro};
+  C = {E, seg, gps, ritmo, unidades, recs, alr, ro};
   C.rutas = modeloRutas();
 }
 
 function modeloRutas() {
   const {E, seg, ritmo, unidades, ro} = C;
-  const out = ritmo.map((r) => {
+  const out = ritmo.filter((r) => r.Ruta !== ROLLOFF).map((r) => {
     const filas = seg.filter((x) => x.Ruta === r.Ruta);
     const visitadas = filas.filter((x) => x.Hora).sort((a, b) => b.Hora.localeCompare(a.Hora));
     const siguiente = filas.find((x) => x.Estado === 'Pendiente');
@@ -728,22 +824,25 @@ function modeloRutas() {
     let estado = r.Estado === 'A tiempo' ? 'En ruta' : r.Estado;
     if (estado !== 'Terminada' && u && u.Estado === 'Sin actividad') estado = 'Detenida';
     if (estado === 'Sin iniciar' && /NOCHE/i.test(r.Ruta) && E.ahora < 18 * 60) estado = 'Turno de noche';
+    const sinReg = filas.filter((x) => x.Estado === 'Visitado sin registro').length;
     return {ruta: r.Ruta, prog: r.Programados, vis: r.Visitados, faltan: r.Faltan, pct: r['Avance %'], esperado: r['Esperado %'],
-      inicio: r['Inicio de turno'], estado, ultimo: visitadas[0] || null, siguiente: siguiente || null, unidad: u || null};
+      inicio: r['Inicio de turno'], estado, ultimo: visitadas[0] || null, siguiente: siguiente || null, unidad: u || null,
+      reg: r.Visitados - sinReg, sinReg, gpsU: C.gps.unidadRuta.get(r.Ruta) || null};
   });
-  const hayRollOff = D.rutas.some((r) => r.Ruta === ROLLOFF) || ro.total || ro.atrasados.length;
+  const hayRollOff = D.rutas.some((r) => r.Ruta === ROLLOFF) || ro.total || ro.atrasados.length || ro.noSePudo.length;
   if (hayRollOff) {
-    const alerta = ro.sinChofer.length || ro.atrasados.length;
+    const alerta = ro.sinChofer.length || ro.atrasados.length || ro.noSePudo.length;
     out.push({ruta: ROLLOFF, rollOff: true, prog: ro.total, vis: ro.hechos, faltan: ro.total - ro.hechos,
       pct: ro.total ? Math.round((ro.hechos / ro.total) * 100) : null,
-      estado: alerta ? (ro.sinChofer.length ? 'Sin chofer' : 'Pendientes anteriores') : (ro.total && ro.hechos >= ro.total ? 'Terminada' : (ro.total ? 'En ruta' : 'Sin servicios'))});
+      estado: alerta ? (ro.sinChofer.length ? 'Sin chofer' : ro.noSePudo.length ? 'No se pudo' : 'Pendientes anteriores') : (ro.total && ro.hechos >= ro.total ? 'Terminada' : (ro.total ? 'En ruta' : 'Sin servicios'))});
   }
-  const rank = (m) => (m.rollOff ? (m.estado === 'Sin chofer' || m.estado === 'Pendientes anteriores' ? -1 : 4) : (ESTADO_RUTA[m.estado] || {rank: 9}).rank);
+  const rank = (m) => (m.rollOff ? (['Sin chofer', 'No se pudo', 'Pendientes anteriores'].includes(m.estado) ? -1 : 4) : (ESTADO_RUTA[m.estado] || {rank: 9}).rank);
   return out.sort((a, b) => rank(a) - rank(b) || (a.pct ?? 0) - (b.pct ?? 0));
 }
 function infoEstado(m) {
   if (m.rollOff) {
     if (m.estado === 'Sin chofer') return {tipo: 'bad', icono: '!', texto: `${C.ro.sinChofer.length} sin chofer`};
+    if (m.estado === 'No se pudo') return {tipo: 'bad', icono: '!', texto: `${C.ro.noSePudo.length} no se pudo`};
     if (m.estado === 'Pendientes anteriores') return {tipo: 'warn', icono: '⏱', texto: `${C.ro.atrasados.length} de días anteriores`};
     if (m.estado === 'Terminada') return {tipo: 'ok', icono: '✓', texto: 'Terminada'};
     return m.estado === 'En ruta' ? {tipo: 'ok', icono: '●', texto: 'En ruta'} : {tipo: 'neutro', icono: '○', texto: 'Sin servicios hoy'};
@@ -759,11 +858,13 @@ function render() {
   $('actualizado').textContent = D.generado;
   renderBarraRutas(); renderFoco(); renderNav();
   const detalle = S.vista === 'rutas' && S.ruta;
-  $('vista-rutas').hidden = !(S.vista === 'rutas' && !S.ruta);
+  const enLista = S.vista === 'rutas' && !S.ruta && !!S.lista;
+  $('vista-lista').hidden = !enLista;
+  $('vista-rutas').hidden = !(S.vista === 'rutas' && !S.ruta && !S.lista);
   $('vista-ruta').hidden = !detalle;
   $('vista-rec').hidden = S.vista !== 'rec';
   $('vista-alr').hidden = S.vista !== 'alr';
-  if (S.vista === 'rutas') { if (detalle) renderDetalle(); else { renderListaRutas(); renderReportes(); } }
+  if (S.vista === 'rutas') { if (detalle) renderDetalle(); else if (enLista) renderListaClientes(); else { renderListaRutas(); renderReportes(); } }
   if (S.vista === 'rec') renderRecuperaciones();
   if (S.vista === 'alr') renderAlertas();
 }
@@ -785,7 +886,7 @@ function renderBarraRutas() {
     const e = est.get(value);
     if (value && e) { b.append(el('span', 'punto p-' + e.tipo)); b.setAttribute('aria-label', label + ', ' + e.texto); }
     b.append(label);
-    b.onclick = () => { S.ruta = value; render(); window.scrollTo({top: 0, behavior: 'smooth'}); };
+    b.onclick = () => { S.ruta = value; S.lista = ''; render(); window.scrollTo({top: 0, behavior: 'smooth'}); };
     return b;
   };
   const f = el('button', 'btn-foco', S.foco ? `Foco ${S.foco.size}/${todas.length}` : 'Rutas en foco');
@@ -823,7 +924,7 @@ function resumenes() {
   const vis = seg.filter((x) => x.Estado !== 'Pendiente').length;
   const recs = deRuta(C.recs);
   const recu = recs.filter((x) => x.Estado === 'Recuperado').length;
-  const atender = calcAtender(C.E, C.ritmo, C.unidades, C.recs, C.alr, D.alertas, incluye, C.ro);
+  const atender = calcAtender(C.E, C.ritmo, C.unidades, C.recs, C.alr, D.alertas, incluye, C.ro, C.seg, C.gps);
   return {
     dia: {prog: seg.length, vis, pct: seg.length ? Math.round((vis / seg.length) * 100) : null},
     rec: {total: recs.length, recu, pend: recs.filter((x) => x.Estado === 'Pendiente').length, perd: recs.filter((x) => x.Estado === 'Visita perdida').length,
@@ -854,9 +955,55 @@ function renderListaRutas() {
     if (problema) p.append(' · ', el('b', null, String(problema)), ` ruta${problema === 1 ? '' : 's'} requiere${problema === 1 ? '' : 'n'} atención`);
     p.append('.');
   }
+  renderCuadros($('cuadros'));
   const cont = $('lista-rutas');
   if (!visibles.length) { vacio(cont, 'No hay rutas con servicio hoy en tu foco.'); return; }
   cont.replaceChildren(...visibles.map(tarjetaRuta));
+}
+
+/* Cuadros del día: visitados con registro, no visitados y visitados sin registro (GPS) */
+const LISTAS = {
+  reg: {titulo: 'Visitados con registro', corto: 'Con registro', tipo: 'ok', icono: '✓', f: (x) => x.Estado === 'Recolectado' || x.Estado === 'No recolectado'},
+  pend: {titulo: 'No visitados', corto: 'No visitados', tipo: 'warn', icono: '○', f: (x) => x.Estado === 'Pendiente'},
+  gps: {titulo: 'Visitados sin registro', corto: 'Sin registro', tipo: 'gps', icono: '◎', f: (x) => x.Estado === 'Visitado sin registro'}
+};
+const clientesDia = () => C.seg.filter((x) => x.Ruta !== ROLLOFF && x.Estado !== 'Fuera de programa' && enFoco(x.Ruta));
+function renderCuadros(cont) {
+  const filas = clientesDia();
+  cont.replaceChildren(...Object.entries(LISTAS).map(([k, L]) => {
+    const b = el('button', 'cuadro c-' + L.tipo + (S.lista === k ? ' activo' : '')); b.type = 'button';
+    b.append(el('span', 'v', String(filas.filter(L.f).length)), el('span', 'l', L.icono + ' ' + L.corto));
+    b.onclick = () => { S.lista = k; render(); window.scrollTo({top: 0}); };
+    return b;
+  }));
+}
+function renderListaClientes() {
+  const L = LISTAS[S.lista];
+  renderCuadros($('cuadros-lista'));
+  const filas = clientesDia().filter(L.f);
+  $('lista-titulo').textContent = L.titulo;
+  $('lista-nota').textContent = `${filas.length} cliente${filas.length === 1 ? '' : 's'}` + (S.lista === 'gps' && C.gps.actualizado ? ` · GPS ${C.gps.actualizado}` : '');
+  const cont = $('lista-clientes');
+  if (!filas.length) { vacio(cont, 'No hay clientes en esta lista.'); return; }
+  const grupos = new Map();
+  filas.forEach((x) => { if (!grupos.has(x.Ruta)) grupos.set(x.Ruta, []); grupos.get(x.Ruta).push(x); });
+  const nodos = [];
+  Array.from(grupos).sort((a, b) => b[1].length - a[1].length).forEach(([ruta, xs]) => {
+    const g = el('button', 'grupo-ruta'); g.type = 'button';
+    g.append(el('span', null, ruta), el('span', 'nota', `${xs.length} · ver ruta ›`));
+    g.onclick = () => { S.ruta = ruta; S.lista = ''; render(); window.scrollTo({top: 0}); };
+    nodos.push(g);
+    xs.forEach((x) => {
+      const row = el('div', 'cliente' + (x.Estado === 'Visitado sin registro' ? ' sin-registro' : ''));
+      row.append(el('span', 'n', x.Orden === null ? '·' : String(x.Orden)));
+      const c = el('span', 'c', x.Cliente);
+      if (x.gps) { const v = x.gps; c.append(el('small', S.lista === 'gps' ? 'gps' : null, (S.lista === 'reg' && x.Hora ? `Registro ${x.Hora} · ` : '') + `GPS ${v.unidad}: ${v.ent}${v.dentro ? ' · sigue dentro' : v.sal ? '–' + v.sal : ''} · ${!v.dentro && v.min < 2 ? 'solo pasó' : v.min + ' min'}`)); }
+      else if (x.Hora) c.append(el('small', null, x.Hora));
+      row.append(c, S.lista === 'reg' ? etqDe(x.Estado) : el('span'));
+      nodos.push(row);
+    });
+  });
+  cont.replaceChildren(...nodos);
 }
 
 function tarjetaRuta(m) {
@@ -875,11 +1022,13 @@ function tarjetaRuta(m) {
   } else {
     cif.append(el('b', null, String(m.vis)), ` de ${m.prog} clientes · faltan `, el('b', null, String(m.faltan)));
     b.append(cif);
+    if (m.sinReg) { const g = el('span', 'linea'); g.append(etq(`${m.sinReg} visitado${m.sinReg === 1 ? '' : 's'} sin registro`, 'gps'), ` · ${m.reg} registrado${m.reg === 1 ? '' : 's'} en la app`); b.append(g); }
     const l1 = el('span', 'linea');
     if (m.ultimo) l1.append('Último: ', el('b', null, m.ultimo.Cliente), ` ${m.ultimo.Hora}`);
     if (m.siguiente) { if (m.ultimo) l1.append(' · '); l1.append('Sigue: ', el('b', null, m.siguiente.Cliente)); }
     if (l1.childNodes.length) b.append(l1);
     if (m.unidad) b.append(el('span', 'linea', `${m.unidad.Unidad} · ${m.unidad['Último registro'] ? 'último registro ' + m.unidad['Último registro'] : 'turno desde ' + (m.unidad['Inicio de turno'] || '—')}`));
+    if (m.gpsU && !m.gpsU.porTurno) b.append(el('span', 'linea gps', `GPS: ${m.gpsU.unidad} tocó ${m.gpsU.coincidencias} clientes de esta ruta` + (m.unidad ? ` (el turno dice ${m.unidad.Unidad})` : ' (sin turno en la app)')));
   }
   b.onclick = () => { S.ruta = m.ruta; render(); window.scrollTo({top: 0, behavior: 'smooth'}); };
   return b;
@@ -911,7 +1060,8 @@ function renderDetalle() {
   $('detalle-lista-titulo').textContent = 'Clientes de hoy';
   const filas = C.seg.filter((x) => x.Ruta === S.ruta);
   const susp = D.rutas.filter((r) => r.Ruta === S.ruta && !solicitud(r) && tocaDia(r, C.E.hoy) && suspendido(r, C.E.hoy));
-  $('detalle-lista-nota').textContent = filas.length ? `${filas.filter((x) => x.Estado !== 'Pendiente').length} visitados de ${filas.filter((x) => x.Estado !== 'Fuera de programa').length}` : '';
+  const nSR = filas.filter((x) => x.Estado === 'Visitado sin registro').length;
+  $('detalle-lista-nota').textContent = filas.length ? `${filas.filter((x) => x.Estado !== 'Pendiente').length} visitados de ${filas.filter((x) => x.Estado !== 'Fuera de programa').length}` + (nSR ? ` · ${nSR} sin registro` : '') + (C.gps.actualizado ? ` · GPS ${C.gps.actualizado}` : '') : '';
   const cont = $('detalle-lista');
   if (!filas.length && !susp.length) { vacio(cont, 'Sin clientes programados hoy.'); return; }
   const sig = filas.find((x) => x.Estado === 'Pendiente');
@@ -919,10 +1069,15 @@ function renderDetalle() {
     const row = el('div', 'cliente' + (x === sig ? ' siguiente' : ''));
     row.append(el('span', 'n', x.Orden === null ? '·' : String(x.Orden)));
     const c = el('span', 'c', x.Cliente);
-    if (x.Hora) {
+    if (x.Hora && x['Visita #'] !== null) {
       const fuera = x['Lugar en la lista'] && x['Visita #'] !== null && x['Visita #'] !== x['Lugar en la lista'];
       c.append(el('small', fuera ? 'fuera' : null, `${x.Hora} · visita ${x['Visita #']}` + (fuera ? ` (le tocaba ${x['Lugar en la lista']})` : '')));
     } else if (x === sig) c.append(el('small', null, 'Siguiente'));
+    if (x.gps) {
+      const g = x.gps, solo = !g.dentro && g.min < 2;
+      c.append(el('small', x.Estado === 'Visitado sin registro' ? 'gps' : null, `GPS ${g.unidad}: ${g.ent}${g.dentro ? ' · sigue dentro' : g.sal ? '–' + g.sal : ''} · ${solo ? 'solo pasó' : g.min + ' min en la geocerca'}${g.veces > 1 ? ' (' + g.veces + ' entradas)' : ''}`));
+    }
+    if (x.Estado === 'Visitado sin registro') row.classList.add('sin-registro');
     row.append(c, etqDe(x.Estado));
     return row;
   });
@@ -945,13 +1100,13 @@ function renderRollOff(m) {
   cab.append(t);
   const k = el('div', 'kpis');
   const kpi = (l, v) => { const d = el('div', 'kpi'); d.append(el('div', 'l', l), el('div', 'v', v)); return d; };
-  k.append(kpi('Servicios hoy', String(ro.total)), kpi('Hechos', String(ro.hechos)), kpi('Sin chofer', String(ro.sinChofer.length)), kpi('De días anteriores', String(ro.atrasados.length)));
+  k.append(kpi('Servicios hoy', String(ro.total)), kpi('Hechos', String(ro.hechos)), kpi('Sin chofer', String(ro.sinChofer.length)), kpi('No se pudo', String(ro.noSePudo.length)), kpi('De días anteriores', String(ro.atrasados.length)));
   cab.append(k);
   cab.append(el('p', 'nota', 'Los servicios se capturan en la pestaña «Asignación Roll Off». Aquí puedes pasar un servicio Pendiente a otro chofer: la app del chofer lo ve en menos de 2 minutos.'));
 
   $('detalle-lista-titulo').textContent = 'Asignación por chofer';
   $('detalle-lista-nota').textContent = 'Arrastra con ⠿';
-  const servicios = ro.hoy.concat(ro.atrasados);
+  const servicios = ro.hoy.concat(ro.atrasados, ro.noSePudo.filter((r) => r.F < C.E.hoy));
   const grupos = new Map();
   if (ro.sinChofer.length || servicios.some((s) => !String(s.Chofer || '').trim())) grupos.set('', []);
   servicios.forEach((s) => { const k2 = String(s.Chofer || '').trim(); if (!grupos.has(k2)) grupos.set(k2, []); grupos.get(k2).push(s); });
@@ -1103,7 +1258,7 @@ function renderAlertas() {
   if (!items.length) vacio(ula, 'Todo en orden: no hay pendientes urgentes.');
   else ula.replaceChildren(...items.map((x) => {
     const li = el('li', 'item');
-    const t = el('div', 't'); t.append(el('span', null, x.Tipo + ' · ' + x.Ruta), etq(x.Prioridad === 'Alta' ? 'Urgente' : 'Revisar', x.Prioridad === 'Alta' ? 'bad' : 'warn'));
+    const t = el('div', 't'); t.append(el('span', null, x.Tipo + ' · ' + x.Ruta), x.Tipo === 'Visitado sin registro' ? etq('Llamar', 'gps') : etq(x.Prioridad === 'Alta' ? 'Urgente' : 'Revisar', x.Prioridad === 'Alta' ? 'bad' : 'warn'));
     li.append(t, el('div', 'd', x['Qué pasa']), el('div', 'h', '→ ' + x['Qué hacer']));
     if (x.Ruta && (x.Ruta === ROLLOFF || C.rutas.some((m) => m.ruta === x.Ruta))) {
       const b = el('button', 'btn-link', 'Ver ruta'); b.type = 'button';
@@ -1147,8 +1302,9 @@ function renderAlertas() {
 document.querySelectorAll('.lim').forEach((s) => { s.textContent = String(LIM[s.dataset.k]); });
 $('btn-actualizar').addEventListener('click', () => cargar(true));
 $('volver').addEventListener('click', () => { S.ruta = ''; render(); window.scrollTo({top: 0}); });
+$('volver-lista').addEventListener('click', () => { S.lista = ''; render(); window.scrollTo({top: 0}); });
 document.querySelectorAll('.abajo button').forEach((b) => b.addEventListener('click', () => {
-  S.ruta = '';   // los botones de abajo muestran todas las rutas (en foco); para filtrar, toca una ruta arriba
+  S.ruta = ''; S.lista = '';   // los botones de abajo muestran todas las rutas (en foco); para filtrar, toca una ruta arriba
   S.vista = b.dataset.vista; render(); window.scrollTo({top: 0, behavior: 'smooth'});
 }));
 document.querySelectorAll('#periodos button').forEach((b) => b.addEventListener('click', () => { S.periodo = b.dataset.p; renderReportes(); }));
