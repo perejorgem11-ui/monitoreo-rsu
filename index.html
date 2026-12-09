@@ -202,6 +202,14 @@
   .pin-caja button { width: 100%; border: 0; border-radius: 12px; padding: 13px; background: var(--primario); color: #fff; font-weight: 600; font-size: 16px; }
   .pin-caja button:disabled { opacity: .6; }
   .pin-msg { margin: 0; min-height: 1.3em; font-size: 14px; color: var(--bad-tx); }
+
+.ro-gps{margin:10px 0;display:grid;gap:6px}
+.ro-gps h3{font-size:14px;margin:4px 0;color:var(--gps)}
+.ro-gps .cliente{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--linea)}
+.ro-gps .cliente.sin-registro{background:var(--gps-suave);border-left:4px solid var(--gps)}
+.ro-gps .c{display:grid;gap:2px;min-width:0}
+.ro-gps .cliente{flex-wrap:wrap;align-items:flex-start}
+.ro-gps .c{flex:1 1 100%}
   </style>
 </head>
 <body>
@@ -413,6 +421,9 @@ function addDays(d, n) { const [y, mo, da] = d.split('-').map(Number); const x =
 function diff(a, b) { const p = (d) => { const [y, mo, da] = d.split('-').map(Number); return Date.UTC(y, mo - 1, da); }; return Math.round((p(a) - p(b)) / 86400000); }
 function fecha(s) { const p = parse(s); return p ? iso(p.y, p.mo, p.d) : null; }
 // La jornada empieza a las 6:00: lo registrado antes cuenta para el día anterior.
+const esNoche = (ruta) => /NOCHE/i.test(String(ruta || ''));
+const esCamioneta = (ruta) => /^C_/i.test(String(ruta || ''));          // rutas de camioneta
+const unidadCamioneta = (u) => /^(P_|F-?350)/i.test(String(u || '').trim());
 function jornada(s) { const p = parse(s); if (!p) return null; const d = iso(p.y, p.mo, p.d); return p.hasTime && p.h < 6 ? addDays(d, -1) : d; }
 function hora(s) { const p = parse(s); return p && p.hasTime ? `${pad(p.h)}:${pad(p.mi)}` : null; }
 function minDe(s, jor) { const p = parse(s); if (!p || !p.hasTime) return null; const d = iso(p.y, p.mo, p.d); return p.h * 60 + p.mi + (jor && d > jor ? 1440 : 0); }
@@ -458,7 +469,10 @@ function contexto(d) {
   // Roll Off va aparte (su tablero sale de «Asignación Roll Off»): no cuenta en el avance de la ruta del cliente
   // ni marca recuperaciones. Se reconoce por las columnas que llena la app del chofer o por la ruta R_ROLLOFF.
   const esRO = (s) => !!(s['Servicio Roll Off'] || s['Asignación Roll Off']) || String(s.Ruta || '').toUpperCase() === 'R_ROLLOFF';
-  return {hoy, ahora, rutas: d.rutas, servicios: d.servicios.filter((s) => !esRO(s)), serviciosRO: d.servicios.filter(esRO), turnos: d.turnos, novo: d.novo && d.novo.jornada === hoy ? d.novo : null};
+  // Rutas de noche (NOCHE en el nombre): lo registrado hoy entre 6:00 y 14:00 es la noche anterior, no cuenta hoy.
+  const deAnoche = (ruta, f) => esNoche(ruta) && jornada(f) === hoy && (minDe(f, hoy) ?? 9999) < 14 * 60;
+  return {hoy, ahora, rutas: d.rutas, servicios: d.servicios.filter((s) => !esRO(s) && !deAnoche(s.Ruta, s['Fecha del servicio'])),
+    serviciosRO: d.servicios.filter(esRO), rolloff: d.rolloff || [], turnos: d.turnos.filter((t) => !deAnoche(t.Ruta, t.Inicio)), novo: d.novo && d.novo.jornada === hoy ? d.novo : null};
 }
 
 function calcSeguimiento(E) {
@@ -527,26 +541,51 @@ function aplicarGps(E, seg) {
   E.turnos.filter((t) => t.Jornada === E.hoy && t.Unidad).forEach((t) => { if (!turnoU.has(t.Ruta)) turnoU.set(t.Ruta, new Set()); turnoU.get(t.Ruta).add(normU(t.Unidad)); });
   const rutas = new Map();
   seg.forEach((x) => { if (x.Estado !== 'Fuera de programa') { if (!rutas.has(x.Ruta)) rutas.set(x.Ruta, []); rutas.get(x.Ruta).push(x); } });
+  // Rutas de noche: solo visitas desde las 14:00 (o de madrugada).
+  const vale = (ruta) => (v) => !esNoche(ruta) || v.ent >= '14:00' || v.ent < '06:00';
+  // 1) Unidad principal de cada ruta: la del turno, o la que tocó más clientes de la ruta (C_: camionetas P_ y F-350).
+  const principal = new Map();
   for (const [ruta, filas] of rutas) {
+    const visitasDe = (x) => (porCliente.get(normC(x.Cliente)) || []).filter(vale(ruta)).filter((v) => !esCamioneta(ruta) || unidadCamioneta(v.unidad));
     const cuenta = new Map();
-    filas.forEach((x) => new Set((porCliente.get(normC(x.Cliente)) || []).map((v) => v.u)).forEach((uu) => cuenta.set(uu, (cuenta.get(uu) || 0) + 1)));
+    filas.forEach((x) => new Set(visitasDe(x).map((v) => v.u)).forEach((uu) => cuenta.set(uu, (cuenta.get(uu) || 0) + 1)));
     let us = Array.from(turnoU.get(ruta) || []).filter((uu) => cuenta.get(uu));
     let porTurno = true;
     if (!us.length) {
       porTurno = false;
-      const top = Array.from(cuenta).sort((a, b) => b[1] - a[1])[0];
-      if (top && top[1] >= 2) us = [top[0]];
+      const orden = Array.from(cuenta).sort((a, b) => b[1] - a[1]);
+      if (esCamioneta(ruta)) us = orden.map((o) => o[0]);
+      else if (orden[0] && orden[0][1] >= 2) us = [orden[0][0]];
     }
     if (!us.length) continue;
-    const nombre = (porCliente.get(normC(filas.find((x) => (porCliente.get(normC(x.Cliente)) || []).some((v) => v.u === us[0]))?.Cliente)) || []).find((v) => v.u === us[0]);
+    principal.set(ruta, us);
+    const nombre = visitasDe(filas.find((x) => visitasDe(x).some((v) => v.u === us[0])) || {}).find((v) => v.u === us[0]);
     gps.unidadRuta.set(ruta, {unidad: nombre ? nombre.unidad : us[0], porTurno, coincidencias: cuenta.get(us[0]) || 0});
+  }
+  // 2) Visitas que ya son de un Roll Off asignado hoy (unidad + cliente): no cuentan para las rutas.
+  const deRollOff = new Set(gpsRollOff(E, rollOffHoy(E)).filter((o) => o.estado !== 'Sin asignación ni registro').map((o) => o.u + '|' + o.k));
+  // rutas de hoy de cada cliente
+  const rutasCliente = new Map();
+  for (const [ruta, filas] of rutas) filas.forEach((x) => { const k = normC(x.Cliente); if (!rutasCliente.has(k)) rutasCliente.set(k, new Set()); rutasCliente.get(k).add(ruta); });
+  // 3) Cada cliente: primero la unidad principal de su ruta; si no, CUALQUIER unidad de NOVO que no sea la principal de otra
+  //    ruta que hoy también tiene a ese cliente (así una visita no cuenta dos veces).
+  for (const [ruta, filas] of rutas) {
+    const us = principal.get(ruta) || [];
     filas.forEach((x) => {
-      const vs = (porCliente.get(normC(x.Cliente)) || []).filter((v) => us.includes(v.u)).sort((a, b) => a.ent.localeCompare(b.ent));
+      const k = normC(x.Cliente);
+      const todas = (porCliente.get(k) || []).filter(vale(ruta)).filter((v) => !deRollOff.has(v.u + '|' + k));
+      let vs = todas.filter((v) => us.includes(v.u));
+      if (!vs.length) {
+        const otras = Array.from(rutasCliente.get(k) || []).filter((r) => r !== ruta);
+        vs = todas.filter((v) => !otras.some((r) => (principal.get(r) || []).includes(v.u)))
+          .filter((v) => !esNoche(ruta) || v.ent >= '18:00' || v.ent < '06:00');   // ruta de noche: otra unidad solo de noche
+      }
       if (!vs.length) return;
+      vs.sort((a, b) => a.ent.localeCompare(b.ent));
       const tot = vs.reduce((a, v) => a + (v.min || 0), 0);
       const entro = vs.some((v) => v.tipo === 'dentro');
       x.gps = {unidad: vs[0].unidad, ent: vs[0].ent, sal: vs[vs.length - 1].sal, min: tot, veces: vs.length, dentro: vs.some((v) => !v.sal),
-        entro, dist: entro ? 0 : Math.min(...vs.map((v) => v.dist))};
+        entro, dist: entro ? 0 : Math.min(...vs.map((v) => v.dist)), otraUnidad: !us.includes(vs[0].u)};
       if (x.Estado === 'Pendiente') { x.Estado = 'Visitado sin registro'; x.Hora = vs[0].ent; }
     });
   }
@@ -748,8 +787,10 @@ function calcAtender(E, ritmo, unidades, recs, alr, alertasHoja, incluyeRuta, ro
 
 
 /* ---------- Roll Off (pestaña «Asignación Roll Off») ---------- */
+const rollOffTodos = (filas) => (filas || []).map((r) => Object.assign({}, r, {F: fecha(r.Fecha), Estado: String(r.Estado || 'Pendiente').trim() || 'Pendiente'}));
+const rollOffHoy = (E) => rollOffTodos(E.rolloff).filter((r) => r.F === E.hoy && r.Estado !== 'Cancelado');
 function calcRollOff(E, filas) {
-  const todos = (filas || []).map((r) => Object.assign({}, r, {F: fecha(r.Fecha), Estado: String(r.Estado || 'Pendiente').trim() || 'Pendiente'}));
+  const todos = rollOffTodos(filas);
   const hoy = todos.filter((r) => r.F === E.hoy && r.Estado !== 'Cancelado');
   const sinChofer = hoy.filter((r) => !String(r.Chofer || '').trim() && r.Estado === 'Pendiente');
   const hace7 = addDays(E.hoy, -7);   // igual que la app de los choferes: 7 días de atraso
@@ -757,7 +798,85 @@ function calcRollOff(E, filas) {
   // «No se pudo»: hoy y los últimos 7 días, para reprogramarlos o cancelarlos
   const noSePudo = todos.filter((r) => r.F && r.F <= E.hoy && r.F >= hace7 && /^no se pudo$/i.test(r.Estado));
   const hechos = hoy.filter((r) => r.Estado === 'Hecho').length;
-  return {hoy, sinChofer, atrasados, noSePudo, hechos, total: hoy.length};
+  return {hoy, sinChofer, atrasados, noSePudo, hechos, total: hoy.length, gps: gpsRollOff(E, hoy)};
+}
+
+/* Visitas por GPS (NOVO) de las unidades de Roll Off (R_, o la que tenga turno en R_ROLLOFF) a clientes de Roll Off
+   (los de R_ROLLOFF en Rutas y los asignados hoy). Se cruzan con la asignación y con lo registrado en la app. */
+function gpsRollOff(E, hoy) {
+  if (!E.novo) return [];
+  const cli = new Map();
+  E.rutas.filter((r) => String(r.Ruta || '').toUpperCase() === 'R_ROLLOFF').forEach((r) => { const k = normC(r.Cliente); if (k && !cli.has(k)) cli.set(k, String(r.Cliente).replace(/[.\s]+$/, '')); });
+  hoy.forEach((r) => { const k = normC(r.Cliente); if (k) cli.set(k, r.Cliente); });
+  const tHoy = E.turnos.filter((t) => t.Jornada === E.hoy && t.Unidad);
+  const operador = new Map(tHoy.map((t) => [normU(t.Unidad), t.Operador]));
+  const deRO = new Set(tHoy.filter((t) => String(t.Ruta || '').toUpperCase() === 'R_ROLLOFF').map((t) => normU(t.Unidad)));
+  const registrado = new Map();
+  (E.serviciosRO || []).filter((s) => jornada(s['Fecha del servicio']) === E.hoy).forEach((s) => { const k = normC(s.Cliente); if (!registrado.has(k)) registrado.set(k, []); registrado.get(k).push(s); });
+  // cada estancia por separado (un mismo cliente puede tener 2 servicios en el día); se unen las que tienen menos de 10 min entre sí
+  const aMin = (h) => { const [a, b] = h.split(':').map(Number); return a * 60 + b + (a < 6 ? 1440 : 0); };
+  const unidadesDe = new Map();   // operador → unidades de su turno de hoy
+  tHoy.forEach((t) => { const o = String(t.Operador || '').trim().toUpperCase(); if (!unidadesDe.has(o)) unidadesDe.set(o, new Set()); unidadesDe.get(o).add(normU(t.Unidad)); });
+  const unidadChofer = new Map();   // cliente asignado → unidades de su chofer
+  hoy.forEach((r) => { const us = unidadesDe.get(String(r.Chofer || '').trim().toUpperCase()); if (!us) return; const k = normC(r.Cliente); if (!unidadChofer.has(k)) unidadChofer.set(k, new Set()); us.forEach((x) => unidadChofer.get(k).add(x)); });
+  const porUC = new Map();
+  E.novo.visitas.forEach(([unidad, clientes, , ent, sal, min, dist, tipo]) => {
+    const u = normU(unidad);
+    (Array.isArray(clientes) ? clientes : [clientes]).forEach((c) => {
+      const k = normC(c); if (!cli.has(k)) return;
+      // unidades R_, la que tenga turno en R_ROLLOFF, o la del turno de hoy del chofer al que se le asignó ese Roll Off
+      if (!/^R /.test(u) && !deRO.has(u) && !(unidadChofer.get(k) || new Set()).has(u)) return;
+      const key = u + '|' + k;
+      if (!porUC.has(key)) porUC.set(key, []);
+      porUC.get(key).push({unidad, u, k, ent, sal: sal || '', min: min || 0, dentro: !sal, entro: (tipo || 'dentro') === 'dentro', dist: dist || 0});
+    });
+  });
+  const estancias = [];
+  porUC.forEach((vs) => {
+    vs.sort((a, b) => aMin(a.ent) - aMin(b.ent));
+    let o = null;
+    vs.forEach((v) => {
+      if (o && !o.dentro && aMin(v.ent) - aMin(o.sal) < 10) {
+        o.min += v.min; o.veces++; o.sal = v.sal; o.dentro = v.dentro; o.entro = o.entro || v.entro; o.dist = Math.min(o.dist, v.dist);
+      } else { o = Object.assign({veces: 1}, v); estancias.push(o); }
+    });
+  });
+  // si la unidad estaba DENTRO de otro cliente asignado hoy, el «cerca» de este cliente es solo vecindad: no cuenta
+  const asignado = new Set(hoy.map((r) => normC(r.Cliente)));
+  const fin = (o) => (o.sal ? aMin(o.sal) : E.ahora);
+  const vecino = (o) => !o.entro && estancias.some((x) => x !== o && x.u === o.u && x.k !== o.k && x.entro && asignado.has(x.k) &&
+    aMin(x.ent) < fin(o) && aMin(o.ent) < fin(x));
+  // se reparten contra lo asignado hoy al cliente: primero los hechos/registrados, luego «No se pudo», luego pendientes
+  const porCliente = new Map();
+  estancias.filter((o) => !vecino(o)).forEach((o) => { if (!porCliente.has(o.k)) porCliente.set(o.k, []); porCliente.get(o.k).push(o); });
+  const out = [];
+  porCliente.forEach((vs, k) => {
+    // primero las estancias más claras (dentro de la geocerca y más largas) se asignan a los servicios del cliente
+    vs.sort((a, b) => (b.entro - a.entro) || (b.min - a.min));
+    const asig = hoy.filter((r) => normC(r.Cliente) === k);
+    const hechos = Math.max(asig.filter((r) => r.Estado === 'Hecho').length, (registrado.get(k) || []).length);
+    const noPudo = asig.filter((r) => /^no se pudo$/i.test(r.Estado)).length;
+    vs.forEach((o, i) => {
+      if (o.entro) o.dist = 0;
+      o.cliente = cli.get(k);
+      const a = asig[Math.min(i, asig.length - 1)];
+      o.operador = operador.get(o.u) || (a && a.Chofer) || '';
+      o.estado = i < hechos ? 'Registrado' : i < hechos + noPudo ? 'Reportado «No se pudo»' : i < asig.length ? 'Visitado sin registro' : 'Sin asignación ni registro';
+      if (o.estado === 'Sin asignación ni registro' && (o.min < 5 || i >= Math.max(1, asig.length))) {
+        if (asig.length || o.min < 5) return;   // estancias de más en un cliente ya cubierto, o pasadas cortas: no se muestran
+      }
+      out.push(o);
+    });
+  });
+  // clientes que comparten geocerca (ej. EXPLANADA RSU y EXPLANADA VALORIZABLE) sin asignación: una sola fila
+  const unidas = [], vistas = new Map();
+  out.sort((a, b) => aMin(a.ent) - aMin(b.ent)).forEach((o) => {
+    const key = o.estado === 'Sin asignación ni registro' ? o.u + '|' + o.ent : null;
+    if (key && vistas.has(key)) { vistas.get(key).cliente += ' / ' + o.cliente; return; }
+    if (key) vistas.set(key, o);
+    unidas.push(o);
+  });
+  return unidas;
 }
 
 /* ---------- Estado de la pantalla ---------- */
@@ -784,7 +903,7 @@ function etq(texto, tipo, icono) { return el('span', 'etq e-' + tipo, (icono || 
 function textoGps(v) {
   const hora = `${v.ent}${v.dentro ? ' · sigue ahí' : v.sal ? '–' + v.sal : ''}`;
   const como = v.entro ? (!v.dentro && v.min < 2 ? 'solo pasó por la geocerca' : `${v.min} min dentro de la geocerca`) : `parado ${v.min} min ${v.dist < 5 ? 'en la orilla' : 'a ' + v.dist + ' m'} de la geocerca`;
-  return `GPS ${v.unidad}: ${hora} · ${como}${v.veces > 1 ? ' (' + v.veces + ' veces)' : ''}`;
+  return `GPS ${v.unidad}${v.otraUnidad ? ' (no es la unidad de la ruta)' : ''}: ${hora} · ${como}${v.veces > 1 ? ' (' + v.veces + ' veces)' : ''}`;
 }
 function tipoDe(t) {
   t = String(t || '');
@@ -834,17 +953,18 @@ function modeloRutas() {
     const u = unidades.find((x) => x.Ruta === r.Ruta);
     let estado = r.Estado === 'A tiempo' ? 'En ruta' : r.Estado;
     if (estado !== 'Terminada' && u && u.Estado === 'Sin actividad') estado = 'Detenida';
-    if (estado === 'Sin iniciar' && /NOCHE/i.test(r.Ruta) && E.ahora < 18 * 60) estado = 'Turno de noche';
+    if (/NOCHE/i.test(r.Ruta) && E.ahora < 18 * 60 && r.Visitados === 0) estado = 'Turno de noche';
     const sinReg = filas.filter((x) => x.Estado === 'Visitado sin registro').length;
     return {ruta: r.Ruta, prog: r.Programados, vis: r.Visitados, faltan: r.Faltan, pct: r['Avance %'], esperado: r['Esperado %'],
       inicio: r['Inicio de turno'], estado, ultimo: visitadas[0] || null, siguiente: siguiente || null, unidad: u || null,
       reg: r.Visitados - sinReg, sinReg, gpsU: C.gps.unidadRuta.get(r.Ruta) || null};
   });
-  const hayRollOff = D.rutas.some((r) => r.Ruta === ROLLOFF) || ro.total || ro.atrasados.length || ro.noSePudo.length;
+  const hayRollOff = D.rutas.some((r) => r.Ruta === ROLLOFF) || ro.total || ro.atrasados.length || ro.noSePudo.length || ro.gps.length;
+  const roSinReg = ro.gps.filter((o) => o.estado !== 'Registrado').length;
   if (hayRollOff) {
     const alerta = ro.sinChofer.length || ro.atrasados.length || ro.noSePudo.length;
     out.push({ruta: ROLLOFF, rollOff: true, prog: ro.total, vis: ro.hechos, faltan: ro.total - ro.hechos,
-      pct: ro.total ? Math.round((ro.hechos / ro.total) * 100) : null,
+      pct: ro.total ? Math.round((ro.hechos / ro.total) * 100) : null, sinReg: roSinReg, reg: ro.hechos,
       estado: alerta ? (ro.sinChofer.length ? 'Sin chofer' : ro.noSePudo.length ? 'No se pudo' : 'Pendientes anteriores') : (ro.total && ro.hechos >= ro.total ? 'Terminada' : (ro.total ? 'En ruta' : 'Sin servicios'))});
   }
   const rank = (m) => (m.rollOff ? (['Sin chofer', 'No se pudo', 'Pendientes anteriores'].includes(m.estado) ? -1 : 4) : (ESTADO_RUTA[m.estado] || {rank: 9}).rank);
@@ -1110,8 +1230,20 @@ function renderRollOff(m) {
   cab.append(t);
   const k = el('div', 'kpis');
   const kpi = (l, v) => { const d = el('div', 'kpi'); d.append(el('div', 'l', l), el('div', 'v', v)); return d; };
-  k.append(kpi('Servicios hoy', String(ro.total)), kpi('Hechos', String(ro.hechos)), kpi('Sin chofer', String(ro.sinChofer.length)), kpi('No se pudo', String(ro.noSePudo.length)), kpi('De días anteriores', String(ro.atrasados.length)));
+  k.append(kpi('Servicios hoy', String(ro.total)), kpi('Hechos', String(ro.hechos)), kpi('GPS sin registro', String(ro.gps.filter((o) => o.estado !== 'Registrado').length)), kpi('Sin chofer', String(ro.sinChofer.length)), kpi('No se pudo', String(ro.noSePudo.length)), kpi('De días anteriores', String(ro.atrasados.length)));
   cab.append(k);
+  if (ro.gps.length) {
+    const g = el('div', 'ro-gps');
+    g.append(el('h3', null, `Visitas por GPS (NOVO) · ${ro.gps.length}`));
+    ro.gps.forEach((o) => {
+      const f = el('div', 'cliente' + (o.estado === 'Registrado' ? '' : ' sin-registro'));
+      const c = el('div', 'c');
+      c.append(el('strong', null, o.cliente), el('small', o.estado === 'Registrado' ? null : 'gps', textoGps(o) + (o.operador ? ' · ' + o.operador : '')));
+      f.append(c, etq(o.estado, o.estado === 'Registrado' ? 'ok' : 'gps', o.estado === 'Registrado' ? '✓' : '◎'));
+      g.append(f);
+    });
+    cab.append(g);
+  }
   cab.append(el('p', 'nota', 'Los servicios se capturan en la pestaña «Asignación Roll Off». Aquí puedes pasar un servicio Pendiente a otro chofer: la app del chofer lo ve en menos de 2 minutos.'));
 
   $('detalle-lista-titulo').textContent = 'Asignación por chofer';
