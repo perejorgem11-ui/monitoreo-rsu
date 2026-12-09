@@ -4,47 +4,55 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Monitoreo RSU</title>
+  <meta name="theme-color" content="#2B5C96">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="Monitoreo RSU">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#1F4E8C">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
   <style>
-  /* Diseño para celular primero: una columna, navegación abajo, tarjetas por tema. */
+  /* Paleta Green Carson (aprobada 9-dic-2026): azul + gris de base, estados apagados.
+     Etiquetas: texto oscuro sobre fondo claro del mismo color, siempre con ícono y palabra. */
   :root {
-    /* Colores institucionales: azul + gris. Estados: azul = bien, rojo claro = atrasado, rojo = crítico. */
-    --verde: #1F4E8C; --verde-2: #2F6FB8; --menta: #DCE8F6;
-    --bg: #F4F6F8; --panel: #FFFFFF; --fg: #1B2430; --muted: #5B6B80; --linea: #DDE2E8;
-    --ok: #2F6FB8; --warn: #D9727F; --bad: #B3261E; --gris: #8A94A3;
+    --bg: #F3F5F8; --panel: #FFFFFF; --fg: #1F2A37; --muted: #5B6675; --linea: #DCE1E8;
+    --primario: #2B5C96; --primario-2: #3A6FB0; --primario-claro: #E4ECF6; --sobre-primario: #FFFFFF;
+    --ok: #2F7D5B; --ok-bg: #E4F1EA; --ok-tx: #1F5C42;
+    --warn: #B7791F; --warn-bg: #FBF1DE; --warn-tx: #8A5A12;
+    --bad: #B23B3B; --bad-bg: #F8E4E4; --bad-tx: #8E2C2C;
+    --neutro: #8A94A3; --neutro-bg: #ECEFF3; --neutro-tx: #4A5462;
+    --sombra: 0 1px 2px rgba(31, 42, 55, .06);
     --radio: 14px;
     --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     --display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --verde: #1F4E8C; --verde-2: #7FAEE8; --menta: #1A2B42;
-      --bg: #0F141A; --panel: #18202A; --fg: #E7ECF2; --muted: #9AA6B5; --linea: #2A3441;
-      --ok: #7FAEE8; --warn: #F0A3AC; --bad: #F2726A; --gris: #6E7A8A;
+      --bg: #12161C; --panel: #1B212A; --fg: #E3E8EF; --muted: #9AA5B4; --linea: #2A323D;
+      --primario: #2B5C96; --primario-2: #7FA7DB; --primario-claro: #1E2B3D; --sobre-primario: #FFFFFF;
+      --ok: #5FAE8A; --ok-bg: #17302A; --ok-tx: #A6D9C0;
+      --warn: #D3A257; --warn-bg: #3A2E18; --warn-tx: #EBCB91;
+      --bad: #D9736F; --bad-bg: #3A1E1E; --bad-tx: #F2B0AD;
+      --neutro: #7D8899; --neutro-bg: #262D37; --neutro-tx: #C2CAD5;
+      --sombra: none;
       color-scheme: dark;
     }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; -webkit-text-size-adjust: 100%; }
-  body { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+  body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
   h1, h2, h3 { font-family: var(--display); margin: 0; font-weight: 600; }
-  h1 { font-size: 19px; }
-  h2 { font-size: 16px; }
-  h3 { font-size: 14px; margin-top: 14px; }
+  h1 { font-size: 19px; } h2 { font-size: 16px; } h3 { font-size: 14px; }
   button { font: inherit; color: inherit; cursor: pointer; }
-  button:focus-visible { outline: 2px solid var(--verde-2); outline-offset: 2px; }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--primario-2); outline-offset: 2px; }
+  [hidden] { display: none !important; }
 
-  .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  /* Encabezado */
+  .top { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
-    background: var(--verde); color: #fff; }
+    background: var(--primario); color: var(--sobre-primario); }
   .marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .logo { width: 36px; height: 36px; flex: none; display: block; }
   .logo svg { width: 100%; height: 100%; display: block; }
@@ -54,75 +62,111 @@
   @keyframes girar { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .btn-icono.girando svg { animation: none; } }
 
+  /* Barra de rutas */
   .rutas { display: flex; gap: 6px; overflow-x: auto; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
-    background: var(--panel); border-bottom: 1px solid var(--linea); scrollbar-width: none; position: sticky; top: calc(60px + env(safe-area-inset-top, 0px)); z-index: 4; }
+    background: var(--panel); border-bottom: 1px solid var(--linea); scrollbar-width: none; position: sticky; top: calc(60px + env(safe-area-inset-top, 0px)); z-index: 5; }
   .rutas::-webkit-scrollbar { display: none; }
-  .rutas button, .chips button, .seg button { flex: none; border: 1px solid var(--linea); background: var(--panel); border-radius: 999px; padding: 7px 12px; font-size: 13px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
-  .rutas button[aria-pressed="true"], .chips button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-  .punto { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .rutas button, .chips button, .seg button { flex: none; border: 1px solid var(--linea); background: var(--panel); border-radius: 999px; padding: 7px 12px; font-size: 13px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; color: var(--fg); }
+  .rutas button[aria-pressed="true"], .chips button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--primario); color: var(--sobre-primario); border-color: var(--primario); }
+  .rutas .btn-foco { background: var(--primario-claro); border-color: transparent; color: var(--primario-2); font-weight: 600; }
+  .punto { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+  .p-ok { background: var(--ok); } .p-warn { background: var(--warn); } .p-bad { background: var(--bad); } .p-neutro { background: var(--neutro); }
 
   main { padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 12px; max-width: 760px; margin: 0 auto; }
-  .vista { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: calc(124px + env(safe-area-inset-top, 0px)); }
-  .tarjeta { background: var(--panel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .vista { display: flex; flex-direction: column; gap: 12px; }
+  .tarjeta { background: var(--panel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--sombra); }
   .cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .nota { color: var(--muted); font-size: 12.5px; margin: 0; line-height: 1.45; }
   .cargando, .error { margin: 24px 0; text-align: center; color: var(--muted); }
-  .error { color: var(--bad); }
+  .error { color: var(--bad-tx); }
+  .resumen-dia { margin: 0; font-size: 14px; color: var(--muted); }
+  .resumen-dia b { color: var(--fg); font-variant-numeric: tabular-nums; }
 
-  .atender { border-color: var(--verde-2); box-shadow: 0 0 0 1px var(--verde-2) inset; }
-  .lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  .item { border: 1px solid var(--linea); border-left: 4px solid var(--gris); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
-  .item.alta, .item.bad { border-left-color: var(--bad); }
-  .item.media, .item.warn { border-left-color: var(--warn); }
-  .item.ok { border-left-color: var(--ok); }
-  .item .t { font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
-  .item .d { font-size: 13.5px; line-height: 1.4; }
-  .item .h { font-size: 12.5px; color: var(--muted); }
-  .compacta .item { padding: 8px 10px; flex-direction: row; align-items: center; gap: 10px; }
-  .compacta .item .n { font-variant-numeric: tabular-nums; color: var(--muted); width: 2.2em; flex: none; text-align: right; }
-  .compacta .item .c { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
-  .vacio { color: var(--muted); font-size: 13.5px; text-align: center; padding: 10px; }
-  .chip { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; font-weight: 500; }
-  .c-ok { color: var(--ok); } .c-warn { color: var(--warn); } .c-bad { color: var(--bad); } .c-gris { color: var(--muted); }
-  .fuera { color: var(--warn); font-weight: 600; }
+  /* Etiquetas de estado: ícono + palabra, texto oscuro sobre fondo claro */
+  .etq { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .e-ok { background: var(--ok-bg); color: var(--ok-tx); }
+  .e-warn { background: var(--warn-bg); color: var(--warn-tx); }
+  .e-bad { background: var(--bad-bg); color: var(--bad-tx); }
+  .e-neutro { background: var(--neutro-bg); color: var(--neutro-tx); }
+  .e-info { background: var(--primario-claro); color: var(--primario-2); }
 
-  .fila-ritmo { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
-  .fila-ritmo:last-child { border-bottom: 0; }
-  .fila-ritmo .r { font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
-  .fila-ritmo .v { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); text-align: right; }
-  .fila-ritmo .barra { grid-column: 1 / -1; }
-  .barra { position: relative; height: 10px; background: var(--linea); border-radius: 999px; }
-  .barra.grande { height: 16px; }
-  .barra > span { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--verde-2); }
-  .barra .marca-esperado { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--fg); border-radius: 1px; }
-  .b-ok { background: var(--ok) !important; } .b-warn { background: var(--warn) !important; } .b-bad { background: var(--bad) !important; } .b-gris { background: var(--gris) !important; }
+  /* Tarjetas de ruta */
+  .ruta-card { width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 12px 14px; display: flex; flex-direction: column; gap: 7px; box-shadow: var(--sombra); }
+  .ruta-card:hover { border-color: var(--primario-2); }
+  .ruta-card .t { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .ruta-card .n { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+  .ruta-card .cifras { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  .ruta-card .cifras b { font-size: 15px; }
+  .ruta-card .linea { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .ruta-card .linea b { color: var(--fg); font-weight: 500; }
+  .barra { position: relative; height: 8px; background: var(--neutro-bg); border-radius: 999px; overflow: hidden; }
+  .barra > span { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--primario-2); }
+  .barra.grande { height: 14px; }
+  .b-ok { background: var(--ok) !important; } .b-warn { background: var(--warn) !important; } .b-bad { background: var(--bad) !important; } .b-neutro { background: var(--neutro) !important; }
 
+  /* Detalle de ruta */
+  .volver { align-self: flex-start; border: 0; background: none; color: var(--primario-2); font-weight: 600; padding: 4px 0; }
+  .detalle-cab { display: flex; flex-direction: column; gap: 8px; }
+  .detalle-cab .t { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   @media (min-width: 520px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  .kpi { background: var(--bg); border-radius: 10px; padding: 10px; }
-  .kpi .l { font-size: 12px; color: var(--muted); }
-  .kpi .v { font-family: var(--display); font-size: 22px; font-variant-numeric: tabular-nums; }
+  .kpi { background: var(--bg); border-radius: 10px; padding: 9px 10px; min-width: 0; }
+  .kpi .l { font-size: 11.5px; color: var(--muted); }
+  .kpi .v { font-family: var(--display); font-size: 19px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .kpi .v.chico { font-size: 14px; font-family: var(--font); font-weight: 600; }
+
+  /* Listas */
+  .lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .item { border: 1px solid var(--linea); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; background: var(--panel); }
+  .item .t { font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .item .d { font-size: 13.5px; line-height: 1.4; }
+  .item .h { font-size: 12.5px; color: var(--muted); }
+  .cliente { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 4px 10px; align-items: center; padding: 9px 10px; border-bottom: 1px solid var(--linea); }
+  .cliente:last-child { border-bottom: 0; }
+  .cliente .n { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+  .cliente .c { font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+  .cliente .c small { display: block; color: var(--muted); font-size: 12px; }
+  .cliente .c small.fuera { color: var(--warn-tx); font-weight: 600; }
+  .cliente.siguiente { background: var(--primario-claro); border-radius: 8px; }
+  .vacio { color: var(--muted); font-size: 13.5px; text-align: center; padding: 10px; }
+
+  /* Roll Off: tablero por chofer con arrastre */
+  .ro-tablero { display: flex; flex-direction: column; gap: 10px; }
+  .ro-col { border: 1px solid var(--linea); border-radius: 12px; background: var(--bg); padding: 10px; display: flex; flex-direction: column; gap: 8px; transition: border-color .15s, background .15s; }
+  .ro-col.sin-chofer { border-color: var(--bad); background: var(--bad-bg); }
+  .ro-col.destino { border-color: var(--primario-2); background: var(--primario-claro); }
+  .ro-col h3 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .ro-col .vacio { padding: 6px; }
+  .ro-serv { background: var(--panel); border: 1px solid var(--linea); border-radius: 10px; padding: 9px 10px; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; touch-action: pan-y; }
+  .ro-serv .asa { width: 28px; height: 32px; display: grid; place-items: center; color: var(--muted); border-radius: 6px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; font-size: 18px; line-height: 1; }
+  .ro-serv .asa[aria-disabled="true"] { visibility: hidden; }
+  .ro-serv .c { min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+  .ro-serv .c small { display: block; color: var(--muted); font-size: 12px; }
+  .ro-serv select { grid-column: 2 / -1; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--linea); background: var(--panel); color: var(--fg); }
+  .ro-serv.arrastrando { opacity: .35; }
+  .ro-fantasma { position: fixed; z-index: 50; pointer-events: none; width: min(320px, 80vw); box-shadow: 0 8px 24px rgba(0,0,0,.2); opacity: .95; }
+  .aviso { position: fixed; left: 16px; right: 16px; margin: 0 auto; width: fit-content; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 40; background: var(--fg); color: var(--bg); padding: 10px 14px; border-radius: 10px; font-size: 14px; max-width: 480px; }
+
   .chips, .seg { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
   .chips::-webkit-scrollbar, .seg::-webkit-scrollbar { display: none; }
-
-  .btn-link { border: 0; background: none; color: var(--verde-2); font-weight: 600; padding: 4px 0; align-self: flex-start; }
-  .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .btn-link { border: 0; background: none; color: var(--primario-2); font-weight: 600; padding: 4px 0; align-self: flex-start; }
+  .btn-chico { border: 1px solid var(--linea); background: var(--panel); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 8px; }
   .reportes summary { font-family: var(--display); font-weight: 600; cursor: pointer; }
 
   /* Rutas en foco */
-  .rutas .btn-foco { background: var(--menta); border-color: var(--verde-2); color: var(--verde); font-weight: 600; }
   .foco { background: var(--panel); border-bottom: 1px solid var(--linea); padding: 12px max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 10px; }
   .foco-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 6px; max-height: 50vh; overflow-y: auto; }
   .foco-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--linea); border-radius: 10px; font-size: 14px; }
-  .foco-item input { width: 18px; height: 18px; accent-color: var(--verde-2); flex: none; }
-  .btn-chico { border: 1px solid var(--linea); background: var(--bg); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
-  .aviso-foco { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--menta); font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .aviso-foco[hidden], .foco[hidden] { display: none; }
+  .foco-item input { width: 18px; height: 18px; accent-color: var(--primario-2); flex: none; }
+  .aviso-foco { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--primario-claro); font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+  /* Navegación de abajo */
   .abajo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
     padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
-    background: var(--panel); border-top: 1px solid var(--linea); box-shadow: 0 -4px 16px rgba(0,0,0,.06); }
-  .abajo button { border: 1px solid var(--linea); background: var(--bg); border-radius: 12px; padding: 6px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
-  .abajo button[aria-pressed="true"] { background: var(--verde); border-color: var(--verde); color: #fff; }
+    background: var(--panel); border-top: 1px solid var(--linea); }
+  .abajo button { border: 1px solid var(--linea); background: var(--bg); border-radius: 12px; padding: 6px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; color: var(--fg); }
+  .abajo button[aria-pressed="true"] { background: var(--primario); border-color: var(--primario); color: var(--sobre-primario); }
   .abajo .num { font-family: var(--display); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
   .abajo .lbl { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .abajo .mini { width: 70%; height: 4px; border-radius: 999px; background: rgba(127,127,127,.25); overflow: hidden; }
@@ -130,21 +174,18 @@
   .abajo .mini i { display: block; height: 100%; width: 0; background: currentColor; }
   .abajo .alerta-num { color: var(--bad); }
   .abajo button[aria-pressed="true"] .alerta-num { color: #fff; }
-</style>
-<style>
+
   /* Pantalla de PIN */
-  .pin { position: fixed; inset: 0; z-index: 20; background: var(--verde); display: flex; align-items: center; justify-content: center;
+  .pin { position: fixed; inset: 0; z-index: 20; background: var(--primario); display: flex; align-items: center; justify-content: center;
     padding: calc(24px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
-  .pin[hidden] { display: none; }
   .pin-caja { width: 100%; max-width: 340px; background: var(--panel); border-radius: 18px; padding: 24px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
   .pin-caja .logo { width: 64px; height: 64px; }
-  .pin-caja h1 { font-size: 20px; }
-  .pin-caja input { width: 100%; box-sizing: border-box; font: inherit; font-size: 24px; letter-spacing: .4em; text-align: center; padding: 12px; border-radius: 12px; border: 1px solid var(--linea); background: var(--bg); color: var(--fg); }
-  .pin-caja input:focus-visible { outline: 2px solid var(--verde-2); outline-offset: 2px; }
-  .pin-caja button { width: 100%; border: 0; border-radius: 12px; padding: 13px; background: var(--verde); color: #fff; font-weight: 600; font-size: 16px; }
+  .pin-caja input { width: 100%; font: inherit; font-size: 24px; letter-spacing: .4em; text-align: center; padding: 12px; border-radius: 12px; border: 1px solid var(--linea); background: var(--bg); color: var(--fg); }
+  .pin-caja input:focus-visible { outline: 2px solid var(--primario-2); outline-offset: 2px; }
+  .pin-caja button { width: 100%; border: 0; border-radius: 12px; padding: 13px; background: var(--primario); color: #fff; font-weight: 600; font-size: 16px; }
   .pin-caja button:disabled { opacity: .6; }
-  .pin-msg { margin: 0; min-height: 1.3em; font-size: 14px; color: var(--bad); }
-</style>
+  .pin-msg { margin: 0; min-height: 1.3em; font-size: 14px; color: var(--bad-tx); }
+  </style>
 </head>
 <body>
   <section class="pin" id="pin" hidden>
@@ -168,6 +209,7 @@
       <p class="pin-msg" id="pin-msg" role="status"></p>
     </form>
   </section>
+
   <header class="top">
     <div class="marca">
       <span class="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Monitoreo RSU: ruta con paradas">
@@ -212,31 +254,10 @@
     <p class="cargando" id="cargando">Cargando datos de la hoja…</p>
     <p class="error" id="error" hidden></p>
 
-    <section class="tarjeta atender" id="atender" hidden>
-      <div class="cab">
-        <h2>Atender ahora</h2>
-        <span class="nota" id="atender-n"></span>
-      </div>
-      <ul class="lista" id="atender-lista"></ul>
-      <button type="button" class="btn-link" id="atender-mas" hidden>Ver todos</button>
-    </section>
-
-    <!-- Vista: Avance del día -->
-    <section class="vista" id="vista-hoy" hidden>
-      <section class="tarjeta">
-        <div class="cab"><h2>Ritmo por ruta</h2></div>
-        <div id="ritmo"></div>
-        <p class="nota">La raya marca dónde debería ir según las horas de turno (jornada de <span class="lim" data-k="jornadaH"></span> h).</p>
-      </section>
-      <section class="tarjeta">
-        <div class="cab"><h2>Unidades en turno</h2></div>
-        <ul class="lista" id="unidades"></ul>
-        <p class="nota">Sin actividad: más de <span class="lim" data-k="sinActividadMin"></span> min sin registrar un servicio.</p>
-      </section>
-      <section class="tarjeta">
-        <div class="cab"><h2>Clientes de hoy</h2></div>
-        <ul class="lista compacta" id="clientes"></ul>
-      </section>
+    <!-- Vista: Rutas (lista) -->
+    <section class="vista" id="vista-rutas" hidden>
+      <p class="resumen-dia" id="resumen-dia"></p>
+      <div class="lista" id="lista-rutas"></div>
       <details class="tarjeta reportes">
         <summary>Reportes de la pestaña Resumen</summary>
         <div class="seg" role="group" aria-label="Periodo" id="periodos">
@@ -248,8 +269,18 @@
         <div class="kpis" id="indicadores"></div>
         <p class="nota">Indicadores de todas las rutas.</p>
         <h3>Cumplimiento de los 7 días anteriores</h3>
-        <ul class="lista compacta" id="cumplimiento7d"></ul>
+        <ul class="lista" id="cumplimiento7d"></ul>
       </details>
+    </section>
+
+    <!-- Vista: detalle de una ruta -->
+    <section class="vista" id="vista-ruta" hidden>
+      <button type="button" class="volver" id="volver">‹ Todas las rutas</button>
+      <section class="tarjeta detalle-cab" id="detalle-cab"></section>
+      <section class="tarjeta" id="detalle-lista-tarjeta">
+        <div class="cab"><h2 id="detalle-lista-titulo">Clientes de hoy</h2><span class="nota" id="detalle-lista-nota"></span></div>
+        <div id="detalle-lista"></div>
+      </section>
     </section>
 
     <!-- Vista: Recuperaciones -->
@@ -266,12 +297,16 @@
           <button type="button" data-f="Recuperado" aria-pressed="false">Recuperadas</button>
         </div>
         <ul class="lista" id="recuperaciones"></ul>
-        <p class="nota">Pendiente: aún se puede recuperar. «Se pierde en» = días para el siguiente servicio programado. Visita perdida: llegó ese día sin recuperarla.</p>
+        <p class="nota">Pendiente: aún se puede recuperar. «Se pierde en» = días para el siguiente servicio programado. Visita perdida: llegó ese día sin recuperarla. Los clientes suspendidos no cuentan.</p>
       </section>
     </section>
 
     <!-- Vista: Alertas -->
     <section class="vista" id="vista-alr" hidden>
+      <section class="tarjeta">
+        <div class="cab"><h2>Atender ahora</h2><span class="nota" id="atender-n"></span></div>
+        <ul class="lista" id="atender-lista"></ul>
+      </section>
       <section class="tarjeta">
         <div class="cab"><h2>Alertas de recorrido</h2></div>
         <div class="seg" role="group" aria-label="Periodo" id="alr-ventana">
@@ -286,7 +321,7 @@
           <button type="button" data-f="Cliente fuera de la ruta" aria-pressed="false">Fuera de ruta</button>
         </div>
         <ul class="lista" id="alertas-ruta"></ul>
-        <p class="nota">Registro lejos: a más de <span class="lim" data-k="registroM"></span> m del cliente. Fuera de zona: a más de <span class="lim" data-k="zonaKm"></span> km de cualquier cliente de la ruta. Se calculan con la ubicación de cada registro.</p>
+        <p class="nota">Registro lejos: a más de <span class="lim" data-k="registroM"></span> m del cliente. Fuera de zona: a más de <span class="lim" data-k="zonaKm"></span> km de cualquier cliente de la ruta.</p>
       </section>
       <section class="tarjeta">
         <div class="cab"><h2>Alertas de la hoja</h2></div>
@@ -299,9 +334,11 @@
     </section>
   </main>
 
+  <p class="aviso" id="aviso" role="status" hidden></p>
+
   <nav class="abajo" aria-label="Vistas">
-    <button type="button" data-vista="hoy" aria-pressed="true">
-      <span class="num" id="nav-hoy">—</span><span class="lbl">Avance del día</span><span class="mini"><i id="nav-hoy-barra"></i></span>
+    <button type="button" data-vista="rutas" aria-pressed="true">
+      <span class="num" id="nav-rutas">—</span><span class="lbl">Avance de rutas</span><span class="mini"><i id="nav-rutas-barra"></i></span>
     </button>
     <button type="button" data-vista="rec" aria-pressed="false">
       <span class="num" id="nav-rec">—</span><span class="lbl">Recuperaciones</span><span class="mini"><i id="nav-rec-barra"></i></span>
@@ -311,11 +348,8 @@
     </button>
   </nav>
 
-  <script>
-/* =========================================================
-   Monitoreo RSU · lógica del tablero (corre en el celular)
-   Los límites se cambian aquí.
-   ========================================================= */
+<script>
+/* Monitoreo RSU · app instalable (GitHub Pages) · v2.1 */
 const LIM = {
   jornadaH: 12,          // horas de jornada para calcular dónde debería ir cada ruta
   sinActividadMin: 45,   // minutos sin registrar un servicio para marcar la unidad
@@ -359,7 +393,22 @@ function minDe(s, jor) { const p = parse(s); if (!p || !p.hasTime) return null; 
 const hhmm = (m) => (m === null || m === undefined ? null : `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`);
 const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const si = (v) => v === true || /^(true|verdadero|sí|si|x|1)$/i.test(String(v ?? '').trim());
+function suspendido(r, d) {
+  const desde = fecha(r['Suspendido desde']), hasta = fecha(r['Suspendido hasta']);
+  return !!desde && d >= desde && (!hasta || d <= hasta);
+}
+// Orden: un número para todos los días, o uno por día como "L1 M5 X2".
+function ordenDe(r, d) {
+  const t = String(r.Orden ?? '').trim();
+  if (!t) return null;
+  if (/^\d+$/.test(t)) return Number(t);
+  const [y, mo, da] = d.split('-').map(Number);
+  const letra = DIAS[(new Date(Date.UTC(y, mo - 1, da)).getUTCDay() + 6) % 7];
+  const m = t.toUpperCase().match(new RegExp('(?:^|[^A-Z])' + letra + '\\s*(\\d+)'));
+  return m ? Number(m[1]) : null;
+}
 function programado(r, d) {
+  if (suspendido(r, d)) return false;
   const marcados = DIAS.filter((k) => si(r[k]));
   if (!marcados.length) return true;
   const [y, mo, da] = d.split('-').map(Number);
@@ -398,9 +447,9 @@ function calcSeguimiento(E) {
   const out = [], programados = new Set();
   for (const [ruta, cls] of porRuta) {
     cls.forEach((r) => programados.add(ruta + '|' + r.Cliente));
-    const conOrden = cls.some((r) => num(r.Orden) !== null);
+    const conOrden = cls.some((r) => ordenDe(r, E.hoy) !== null);
     let orden;
-    if (conOrden) orden = cls.slice().sort((a, b) => (num(a.Orden) ?? 1e9) - (num(b.Orden) ?? 1e9));
+    if (conOrden) orden = cls.slice().sort((a, b) => (ordenDe(a, E.hoy) ?? 1e9) - (ordenDe(b, E.hoy) ?? 1e9));
     else {
       const primera = delDia.find((s) => s.Ruta === ruta && cls.some((r) => r.Cliente === s.Cliente));
       const pend = cls.slice(); orden = [];
@@ -416,7 +465,7 @@ function calcSeguimiento(E) {
     orden.forEach((r, i) => {
       const k = ruta + '|' + r.Cliente, v = visitas.get(k) || [];
       const ok = v.find((s) => !noRecolectado(s.Estado)), s = ok || v[0];
-      out.push({Ruta: ruta, Orden: conOrden ? num(r.Orden) : i + 1, 'Lugar en la lista': i + 1, 'Visita #': secuencia.get(k) ?? null, Cliente: r.Cliente,
+      out.push({Ruta: ruta, Orden: conOrden ? ordenDe(r, E.hoy) : i + 1, 'Lugar en la lista': i + 1, 'Visita #': secuencia.get(k) ?? null, Cliente: r.Cliente,
         Estado: ok ? 'Recolectado' : v.length ? 'No recolectado' : 'Pendiente', Hora: s ? hora(s['Fecha del servicio']) : null});
     });
   }
@@ -545,13 +594,13 @@ function calcAlertasRuta(E) {
     lista.sort((a, b) => a.H.localeCompare(b.H));
     const J = lista[0].J, ruta = lista[0].s.Ruta;
     const prog = E.rutas.filter((r) => r.Ruta === ruta && !solicitud(r) && programado(r, J));
-    const conOrden = prog.some((r) => num(r.Orden) !== null);
+    const conOrden = prog.some((r) => ordenDe(r, J) !== null);
     const visitados = new Set();
     let maxOrden = -Infinity, maxName = null, prev = null, prevName = null;
     lista.forEach((x) => {
       const c = cat.get(x.s.Ruta + '|' + x.s.Cliente);
       if (!c || visitados.has(c.Cliente)) return;
-      const o = num(c.Orden), cc = coords(c);
+      const o = ordenDe(c, J), cc = coords(c);
       if (conOrden && o !== null) {
         if (o < maxOrden) add(x, 'Fuera de orden', `Visitó ${c.Cliente} (orden ${o}) después de ${maxName} (orden ${maxOrden}).`);
         if (o > maxOrden) { maxOrden = o; maxName = c.Cliente; }
@@ -570,7 +619,7 @@ function calcAlertasRuta(E) {
 
 const abierta = (a) => !/cerrad|resuel|atendid/i.test(String(a.Estado || ''));
 
-function calcAtender(E, ritmo, unidades, recs, alr, alertasHoja, incluyeRuta) {
+function calcAtender(E, ritmo, unidades, recs, alr, alertasHoja, incluyeRuta, ro) {
   const out = [];
   const add = (p, tipo, r, que, hacer) => { if (incluyeRuta(r)) out.push({Prioridad: p, Tipo: tipo, Ruta: r, 'Qué pasa': que, 'Qué hacer': hacer}); };
   ritmo.forEach((r) => {
@@ -593,31 +642,70 @@ function calcAtender(E, ritmo, unidades, recs, alr, alertasHoja, incluyeRuta) {
   const ab = new Map();
   alertasHoja.filter(abierta).forEach((a) => ab.set(a.Ruta || 'Sin ruta', (ab.get(a.Ruta || 'Sin ruta') || 0) + 1));
   for (const [r, n] of ab) if (r !== 'Sin ruta' || !S.foco) add('Media', 'Alertas de la hoja', r, `${n} alerta${n === 1 ? '' : 's'} enviada${n === 1 ? '' : 's'} al operador sin cerrar.`, 'Revisarlas y cerrarlas en la pestaña Alertas.');
+  if (ro && incluyeRuta('R_ROLLOFF')) {
+    const lista = (xs) => xs.map((r) => r.Cliente).slice(0, 4).join(', ') + (xs.length > 4 ? '…' : '');
+    if (ro.sinChofer.length) out.push({Prioridad: 'Alta', Tipo: 'Roll Off sin chofer', Ruta: 'R_ROLLOFF', 'Qué pasa': `${ro.sinChofer.length} servicio${ro.sinChofer.length === 1 ? '' : 's'} de hoy sin chofer: ${lista(ro.sinChofer)}.`, 'Qué hacer': 'Asígnalos en Rutas ▸ R_ROLLOFF.'});
+    if (ro.atrasados.length) out.push({Prioridad: 'Alta', Tipo: 'Roll Off de días anteriores', Ruta: 'R_ROLLOFF', 'Qué pasa': `${ro.atrasados.length} servicio${ro.atrasados.length === 1 ? '' : 's'} de días anteriores ${ro.atrasados.length === 1 ? 'sigue pendiente' : 'siguen pendientes'}: ${lista(ro.atrasados)}.`, 'Qué hacer': 'Programarlos hoy o marcarlos como Cancelado en la hoja.'});
+  }
   return out.sort((a, b) => (a.Prioridad === b.Prioridad ? 0 : a.Prioridad === 'Alta' ? -1 : 1));
 }
 
-/* ---------- Estado y dibujo ---------- */
-const S = {ruta: '', vista: 'hoy', recF: '', alrF: '', alr7: false, periodo: 'Hoy', verTodo: false, foco: null};
+
+/* ---------- Roll Off (pestaña «Asignación Roll Off») ---------- */
+function calcRollOff(E, filas) {
+  const todos = (filas || []).map((r) => Object.assign({}, r, {F: fecha(r.Fecha), Estado: String(r.Estado || 'Pendiente').trim() || 'Pendiente'}));
+  const hoy = todos.filter((r) => r.F === E.hoy && r.Estado !== 'Cancelado');
+  const sinChofer = hoy.filter((r) => !String(r.Chofer || '').trim() && r.Estado === 'Pendiente');
+  const atrasados = todos.filter((r) => r.F && r.F < E.hoy && r.Estado === 'Pendiente');
+  const hechos = hoy.filter((r) => r.Estado === 'Hecho').length;
+  return {hoy, sinChofer, atrasados, hechos, total: hoy.length};
+}
+
+/* ---------- Estado de la pantalla ---------- */
+// vista: 'rutas' | 'rec' | 'alr'. Con vista 'rutas' y una ruta elegida se ve el detalle de esa ruta.
+const S = {ruta: '', vista: 'rutas', recF: '', alrF: '', alr7: false, periodo: 'Hoy', foco: null};
+const ROLLOFF = 'R_ROLLOFF';
 // Rutas en foco: null = todas. Se guardan en este celular.
 const FOCO_KEY = 'rsu-rutas-foco';
 try { const g = JSON.parse(localStorage.getItem(FOCO_KEY) || 'null'); if (Array.isArray(g) && g.length) S.foco = new Set(g); } catch (e) { /* sin almacenamiento: todas */ }
 function guardarFoco() { try { if (S.foco) localStorage.setItem(FOCO_KEY, JSON.stringify(Array.from(S.foco))); else localStorage.removeItem(FOCO_KEY); } catch (e) { /* sin almacenamiento */ } }
 const enFoco = (r) => !S.foco || S.foco.has(r);
+
 let D = null, C = null;
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; }
-function vacio(ul, texto) { ul.replaceChildren(el('li', 'vacio', texto)); }
+function vacio(cont, texto) { cont.replaceChildren(el(cont.tagName === 'UL' ? 'li' : 'p', 'vacio', texto)); }
 const incluye = (r) => (S.ruta ? r === S.ruta : enFoco(r));
 const deRuta = (rows) => rows.filter((x) => incluye(x.Ruta));
-const colorEstado = {'Muy atrasada': 'bad', 'Atrasada': 'warn', 'A tiempo': 'ok', 'Terminada': 'ok', 'Sin iniciar': 'gris'};
-function claseEstado(t) {
-  if (/^no |perdid|fuera|lejos|zona|sin actividad|^alta$/i.test(t)) return 'c-bad';
-  if (/recolectado|recuperado|en ruta|terminó|cerrad|resuel|atendid/i.test(t)) return 'c-ok';
-  if (/pendiente|media/i.test(t)) return 'c-warn';
-  return 'c-gris';
-}
-const chip = (t) => el('span', 'chip ' + claseEstado(t), t);
 
+/* ---------- Etiquetas de estado: ícono + palabra ---------- */
+const ICONO = {ok: '✓', warn: '⏱', bad: '!', neutro: '○', info: '●'};
+function etq(texto, tipo, icono) { return el('span', 'etq e-' + tipo, (icono || ICONO[tipo]) + ' ' + texto); }
+function tipoDe(t) {
+  t = String(t || '');
+  if (/^no |perdid|sin actividad|detenid|muy atrasad|^alta$|sin chofer|lejos|zona|fuera de la ruta/i.test(t)) return 'bad';
+  if (/recolectado|recuperado|hecho|terminó|terminada|en ruta|cerrad|resuel|atendid/i.test(t)) return 'ok';
+  if (/pendiente|atrasad|^media$|fuera de programa|fuera de orden/i.test(t)) return 'warn';
+  return 'neutro';
+}
+const etqDe = (t) => etq(t, tipoDe(t));
+const ESTADO_RUTA = {
+  'Detenida': {tipo: 'bad', icono: '■', rank: 0},
+  'Muy atrasada': {tipo: 'bad', icono: '!', rank: 1},
+  'Sin iniciar': {tipo: 'neutro', icono: '○', rank: 2},
+  'Atrasada': {tipo: 'warn', icono: '⏱', rank: 3},
+  'En ruta': {tipo: 'ok', icono: '●', rank: 4},
+  'Terminada': {tipo: 'ok', icono: '✓', rank: 5},
+  'Turno de noche': {tipo: 'neutro', icono: '☾', rank: 6}
+};
+function tocaDia(r, d) {   // días marcados, sin contar suspensiones
+  const marcados = DIAS.filter((k) => si(r[k]));
+  if (!marcados.length) return true;
+  const [y, mo, da] = d.split('-').map(Number);
+  return si(r[DIAS[(new Date(Date.UTC(y, mo - 1, da)).getUTCDay() + 6) % 7]]);
+}
+
+/* ---------- Cálculo del modelo de pantalla ---------- */
 function calcular() {
   const E = contexto(D);
   const seg = calcSeguimiento(E);
@@ -625,16 +713,57 @@ function calcular() {
   const unidades = calcUnidades(E, ritmo);
   const recs = calcRecuperaciones(E);
   const alr = calcAlertasRuta(E);
-  C = {E, seg, ritmo, unidades, recs, alr};
+  const ro = calcRollOff(E, D.rolloff);
+  C = {E, seg, ritmo, unidades, recs, alr, ro};
+  C.rutas = modeloRutas();
 }
 
+function modeloRutas() {
+  const {E, seg, ritmo, unidades, ro} = C;
+  const out = ritmo.map((r) => {
+    const filas = seg.filter((x) => x.Ruta === r.Ruta);
+    const visitadas = filas.filter((x) => x.Hora).sort((a, b) => b.Hora.localeCompare(a.Hora));
+    const siguiente = filas.find((x) => x.Estado === 'Pendiente');
+    const u = unidades.find((x) => x.Ruta === r.Ruta);
+    let estado = r.Estado === 'A tiempo' ? 'En ruta' : r.Estado;
+    if (estado !== 'Terminada' && u && u.Estado === 'Sin actividad') estado = 'Detenida';
+    if (estado === 'Sin iniciar' && /NOCHE/i.test(r.Ruta) && E.ahora < 18 * 60) estado = 'Turno de noche';
+    return {ruta: r.Ruta, prog: r.Programados, vis: r.Visitados, faltan: r.Faltan, pct: r['Avance %'], esperado: r['Esperado %'],
+      inicio: r['Inicio de turno'], estado, ultimo: visitadas[0] || null, siguiente: siguiente || null, unidad: u || null};
+  });
+  const hayRollOff = D.rutas.some((r) => r.Ruta === ROLLOFF) || ro.total || ro.atrasados.length;
+  if (hayRollOff) {
+    const alerta = ro.sinChofer.length || ro.atrasados.length;
+    out.push({ruta: ROLLOFF, rollOff: true, prog: ro.total, vis: ro.hechos, faltan: ro.total - ro.hechos,
+      pct: ro.total ? Math.round((ro.hechos / ro.total) * 100) : null,
+      estado: alerta ? (ro.sinChofer.length ? 'Sin chofer' : 'Pendientes anteriores') : (ro.total && ro.hechos >= ro.total ? 'Terminada' : (ro.total ? 'En ruta' : 'Sin servicios'))});
+  }
+  const rank = (m) => (m.rollOff ? (m.estado === 'Sin chofer' || m.estado === 'Pendientes anteriores' ? -1 : 4) : (ESTADO_RUTA[m.estado] || {rank: 9}).rank);
+  return out.sort((a, b) => rank(a) - rank(b) || (a.pct ?? 0) - (b.pct ?? 0));
+}
+function infoEstado(m) {
+  if (m.rollOff) {
+    if (m.estado === 'Sin chofer') return {tipo: 'bad', icono: '!', texto: `${C.ro.sinChofer.length} sin chofer`};
+    if (m.estado === 'Pendientes anteriores') return {tipo: 'warn', icono: '⏱', texto: `${C.ro.atrasados.length} de días anteriores`};
+    if (m.estado === 'Terminada') return {tipo: 'ok', icono: '✓', texto: 'Terminada'};
+    return m.estado === 'En ruta' ? {tipo: 'ok', icono: '●', texto: 'En ruta'} : {tipo: 'neutro', icono: '○', texto: 'Sin servicios hoy'};
+  }
+  const e = ESTADO_RUTA[m.estado] || {tipo: 'neutro', icono: '○'};
+  return {tipo: e.tipo, icono: e.icono, texto: m.estado === 'Detenida' && m.unidad ? `Detenida ${m.unidad['Minutos sin registrar']} min` : m.estado};
+}
+
+/* ---------- Dibujo ---------- */
 function render() {
   if (!C) return;
   $('cargando').hidden = true;
   $('actualizado').textContent = D.generado;
-  renderRutas(); renderFoco(); renderAtender(); renderNav();
-  document.querySelectorAll('.vista').forEach((v) => { v.hidden = v.id !== 'vista-' + S.vista; });
-  if (S.vista === 'hoy') { renderRitmo(); renderUnidades(); renderClientes(); renderReportes(); }
+  renderBarraRutas(); renderFoco(); renderNav();
+  const detalle = S.vista === 'rutas' && S.ruta;
+  $('vista-rutas').hidden = !(S.vista === 'rutas' && !S.ruta);
+  $('vista-ruta').hidden = !detalle;
+  $('vista-rec').hidden = S.vista !== 'rec';
+  $('vista-alr').hidden = S.vista !== 'alr';
+  if (S.vista === 'rutas') { if (detalle) renderDetalle(); else { renderListaRutas(); renderReportes(); } }
   if (S.vista === 'rec') renderRecuperaciones();
   if (S.vista === 'alr') renderAlertas();
 }
@@ -643,35 +772,34 @@ function nombresRutas() {
   return Array.from(new Set(D.rutas.map((r) => r.Ruta).concat(C.ritmo.map((r) => r.Ruta)))).sort();
 }
 
-function renderRutas() {
+function renderBarraRutas() {
   const nav = $('rutas');
-  const est = new Map(C.ritmo.map((r) => [r.Ruta, r.Estado]));
+  const est = new Map(C.rutas.map((m) => [m.ruta, infoEstado(m)]));
   const todas = nombresRutas();
   if (S.foco) { S.foco.forEach((r) => { if (!todas.includes(r)) S.foco.delete(r); }); if (!S.foco.size) S.foco = null; }
   if (S.ruta && !enFoco(S.ruta)) S.ruta = '';
-  const visibles = todas.filter(enFoco);
   const mk = (label, value) => {
     const b = el('button');
     b.type = 'button';
     b.setAttribute('aria-pressed', S.ruta === value ? 'true' : 'false');
-    if (value && est.has(value)) { const p = el('span', 'punto b-' + colorEstado[est.get(value)]); b.append(p); b.setAttribute('aria-label', label + ', ' + est.get(value)); }
+    const e = est.get(value);
+    if (value && e) { b.append(el('span', 'punto p-' + e.tipo)); b.setAttribute('aria-label', label + ', ' + e.texto); }
     b.append(label);
-    b.onclick = () => { S.ruta = value; S.verTodo = false; render(); };
+    b.onclick = () => { S.ruta = value; render(); window.scrollTo({top: 0, behavior: 'smooth'}); };
     return b;
   };
   const f = el('button', 'btn-foco', S.foco ? `Foco ${S.foco.size}/${todas.length}` : 'Rutas en foco');
   f.type = 'button';
   f.setAttribute('aria-expanded', $('foco').hidden ? 'false' : 'true');
-  f.onclick = () => { $('foco').hidden = !$('foco').hidden; renderFoco(); renderRutas(); };
-  nav.replaceChildren(f, mk(S.foco ? 'Todas en foco' : 'Todas', ''), ...visibles.map((r) => mk(r, r)));
-  const aviso = $('aviso-foco');
-  aviso.hidden = !S.foco;
+  f.onclick = () => { $('foco').hidden = !$('foco').hidden; renderFoco(); renderBarraRutas(); };
+  nav.replaceChildren(f, mk('Todas', ''), ...todas.filter(enFoco).map((r) => mk(r, r)));
+  $('aviso-foco').hidden = !S.foco;
   if (S.foco) $('aviso-foco-txt').textContent = `Viendo ${S.foco.size} de ${todas.length} rutas.`;
 }
 
 function renderFoco() {
   if ($('foco').hidden || !D) return;
-  const est = new Map(C.ritmo.map((r) => [r.Ruta, r.Estado]));
+  const est = new Map(C.rutas.map((m) => [m.ruta, infoEstado(m)]));
   $('foco-lista').replaceChildren(...nombresRutas().map((r) => {
     const l = el('label', 'foco-item');
     const c = el('input'); c.type = 'checkbox'; c.checked = enFoco(r);
@@ -684,28 +812,10 @@ function renderFoco() {
       guardarFoco(); render();
     };
     l.append(c);
-    if (est.has(r)) l.append(el('span', 'punto b-' + colorEstado[est.get(r)]));
+    if (est.has(r)) l.append(el('span', 'punto p-' + est.get(r).tipo));
     l.append(el('span', null, r));
     return l;
   }));
-}
-
-function renderAtender() {
-  const items = calcAtender(C.E, C.ritmo, C.unidades, C.recs, C.alr, D.alertas, incluye);
-  $('atender').hidden = false;
-  const alta = items.filter((x) => x.Prioridad === 'Alta').length;
-  $('atender-n').textContent = items.length ? `${items.length} · ${alta} alta${alta === 1 ? '' : 's'}` : '';
-  const ul = $('atender-lista');
-  if (!items.length) { vacio(ul, 'Todo en orden: no hay pendientes urgentes.'); $('atender-mas').hidden = true; return; }
-  const mostrar = S.verTodo ? items : items.slice(0, 4);
-  ul.replaceChildren(...mostrar.map((x) => {
-    const li = el('li', 'item ' + (x.Prioridad === 'Alta' ? 'alta' : 'media'));
-    const t = el('div', 't'); t.append(el('span', null, x.Tipo + ' · ' + x.Ruta), chip(x.Prioridad));
-    li.append(t, el('div', 'd', x['Qué pasa']), el('div', 'h', '→ ' + x['Qué hacer']));
-    return li;
-  }));
-  $('atender-mas').hidden = items.length <= 4 || S.verTodo;
-  $('atender-mas').textContent = `Ver los ${items.length}`;
 }
 
 function resumenes() {
@@ -713,77 +823,237 @@ function resumenes() {
   const vis = seg.filter((x) => x.Estado !== 'Pendiente').length;
   const recs = deRuta(C.recs);
   const recu = recs.filter((x) => x.Estado === 'Recuperado').length;
-  const dias = S.alr7 ? 6 : 1;
-  const alr = deRuta(C.alr).filter((x) => x['Días atrás'] <= dias);
-  const hoja = deRuta(D.alertas).filter(abierta).length;
+  const atender = calcAtender(C.E, C.ritmo, C.unidades, C.recs, C.alr, D.alertas, incluye, C.ro);
   return {
     dia: {prog: seg.length, vis, pct: seg.length ? Math.round((vis / seg.length) * 100) : null},
     rec: {total: recs.length, recu, pend: recs.filter((x) => x.Estado === 'Pendiente').length, perd: recs.filter((x) => x.Estado === 'Visita perdida').length,
       manana: recs.filter((x) => x['Se pierde en (días)'] === 1).length, pct: recs.length ? Math.round((recu / recs.length) * 100) : null},
-    alr: {lista: alr, total: alr.length + hoja, hoja}
+    atender
   };
 }
 
 function renderNav() {
   const r = resumenes();
-  $('nav-hoy').textContent = r.dia.pct === null ? '—' : r.dia.pct + '%';
-  $('nav-hoy-barra').style.width = (r.dia.pct || 0) + '%';
+  $('nav-rutas').textContent = r.dia.pct === null ? '—' : r.dia.pct + '%';
+  $('nav-rutas-barra').style.width = (r.dia.pct || 0) + '%';
   $('nav-rec').textContent = r.rec.pct === null ? '—' : r.rec.pct + '%';
   $('nav-rec-barra').style.width = (r.rec.pct || 0) + '%';
-  $('nav-alr').textContent = String(r.alr.total);
-  $('nav-alr').classList.toggle('alerta-num', r.alr.total > 0);
+  $('nav-alr').textContent = String(r.atender.length);
+  $('nav-alr').classList.toggle('alerta-num', r.atender.some((a) => a.Prioridad === 'Alta'));
   document.querySelectorAll('.abajo button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.vista === S.vista ? 'true' : 'false'));
 }
 
-function renderRitmo() {
-  const cont = $('ritmo');
-  const rows = deRuta(C.ritmo);
-  if (!rows.length) { cont.replaceChildren(el('p', 'vacio', S.ruta ? 'Esta ruta no tiene clientes programados hoy.' : 'No hay clientes programados hoy.')); return; }
-  cont.replaceChildren(...rows.map((r) => {
-    const f = el('div', 'fila-ritmo');
-    const nombre = el('span', 'r'); nombre.append(r.Ruta + ' '); nombre.append(el('span', 'chip ' + claseEstado(r.Estado === 'A tiempo' || r.Estado === 'Terminada' ? 'recolectado' : r.Estado === 'Atrasada' ? 'pendiente' : r.Estado === 'Muy atrasada' ? 'perdida' : ''), r.Estado));
-    const v = el('span', 'v', `${r['Avance %']}%${r['Esperado %'] === null ? '' : ' · debería ' + r['Esperado %'] + '%'} · faltan ${r.Faltan}`);
-    const barra = el('div', 'barra');
-    barra.setAttribute('role', 'img');
-    barra.setAttribute('aria-label', `${r.Ruta}: ${r['Avance %']}% de avance${r['Esperado %'] === null ? '' : ', debería ir en ' + r['Esperado %'] + '%'}`);
-    const fill = el('span', 'b-' + colorEstado[r.Estado]); fill.style.width = r['Avance %'] + '%';
-    barra.append(fill);
-    if (r['Esperado %'] !== null) { const m = el('i', 'marca-esperado'); m.style.left = `calc(${r['Esperado %']}% - 1px)`; barra.append(m); }
-    f.append(nombre, v, barra);
-    return f;
-  }));
+/* Lista de rutas: una tarjeta por ruta, lo urgente primero */
+function renderListaRutas() {
+  const r = resumenes();
+  const visibles = C.rutas.filter((m) => enFoco(m.ruta));
+  const problema = visibles.filter((m) => ['bad', 'warn'].includes(infoEstado(m).tipo) || m.estado === 'Sin iniciar').length;
+  const p = $('resumen-dia'); p.replaceChildren();
+  if (r.dia.prog) {
+    p.append('Hoy: ', el('b', null, String(r.dia.vis)), ' de ', el('b', null, String(r.dia.prog)), ` clientes visitados (${r.dia.pct}%)`);
+    if (problema) p.append(' · ', el('b', null, String(problema)), ` ruta${problema === 1 ? '' : 's'} requiere${problema === 1 ? '' : 'n'} atención`);
+    p.append('.');
+  }
+  const cont = $('lista-rutas');
+  if (!visibles.length) { vacio(cont, 'No hay rutas con servicio hoy en tu foco.'); return; }
+  cont.replaceChildren(...visibles.map(tarjetaRuta));
 }
 
-function renderUnidades() {
-  const ul = $('unidades');
-  const rows = deRuta(C.unidades);
-  if (!rows.length) { vacio(ul, 'Ninguna unidad ha iniciado turno hoy.'); return; }
-  ul.replaceChildren(...rows.map((u) => {
-    const li = el('li', 'item ' + (u.Estado === 'Sin actividad' ? 'bad' : 'ok'));
-    const t = el('div', 't'); t.append(el('span', null, `${u.Unidad} · ${u.Ruta}`), chip(u.Estado));
-    li.append(t, el('div', 'h', `${u.Operador || 'Sin operador'} · turno ${u['Inicio de turno'] || '—'} · último registro ${u['Último registro'] || '—'} · ${u['Minutos sin registrar'] ?? '—'} min sin registrar · ${u['Servicios hoy']} servicios`));
-    return li;
-  }));
+function tarjetaRuta(m) {
+  const b = el('button', 'ruta-card'); b.type = 'button';
+  const e = infoEstado(m);
+  const t = el('span', 't'); t.append(el('span', 'n', m.ruta), etq(e.texto, e.tipo, e.icono)); b.append(t);
+  const barra = el('span', 'barra'); const f = el('span', 'b-' + e.tipo); f.style.width = (m.pct || 0) + '%'; barra.append(f); b.append(barra);
+  const cif = el('span', 'cifras');
+  if (m.rollOff) {
+    cif.append(el('b', null, String(m.vis)), ` de ${m.prog} servicios hechos hoy`);
+    b.append(cif);
+    const porChofer = new Map();
+    C.ro.hoy.forEach((s) => { const k = String(s.Chofer || '').trim() || 'Sin chofer'; porChofer.set(k, (porChofer.get(k) || 0) + 1); });
+    if (porChofer.size) b.append(el('span', 'linea', Array.from(porChofer).map(([k, n]) => `${k} (${n})`).join(' · ')));
+    b.append(el('span', 'linea', 'Toca para asignar o mover servicios entre choferes.'));
+  } else {
+    cif.append(el('b', null, String(m.vis)), ` de ${m.prog} clientes · faltan `, el('b', null, String(m.faltan)));
+    b.append(cif);
+    const l1 = el('span', 'linea');
+    if (m.ultimo) l1.append('Último: ', el('b', null, m.ultimo.Cliente), ` ${m.ultimo.Hora}`);
+    if (m.siguiente) { if (m.ultimo) l1.append(' · '); l1.append('Sigue: ', el('b', null, m.siguiente.Cliente)); }
+    if (l1.childNodes.length) b.append(l1);
+    if (m.unidad) b.append(el('span', 'linea', `${m.unidad.Unidad} · ${m.unidad['Último registro'] ? 'último registro ' + m.unidad['Último registro'] : 'turno desde ' + (m.unidad['Inicio de turno'] || '—')}`));
+  }
+  b.onclick = () => { S.ruta = m.ruta; render(); window.scrollTo({top: 0, behavior: 'smooth'}); };
+  return b;
 }
 
-function renderClientes() {
-  const ul = $('clientes');
-  if (!S.ruta) { vacio(ul, 'Elige una ruta arriba para ver sus clientes de hoy en orden.'); return; }
-  const rows = deRuta(C.seg);
-  if (!rows.length) { vacio(ul, 'Esta ruta no tiene clientes programados hoy.'); return; }
-  ul.replaceChildren(...rows.map((x) => {
-    const li = el('li', 'item ' + (x.Estado === 'Recolectado' ? 'ok' : x.Estado === 'Pendiente' ? '' : 'bad'));
-    li.append(el('span', 'n', x.Orden === null ? '·' : String(x.Orden)));
+/* Detalle de una ruta */
+function renderDetalle() {
+  const m = C.rutas.find((x) => x.ruta === S.ruta);
+  if (S.ruta === ROLLOFF) return renderRollOff(m);
+  const cab = $('detalle-cab'); cab.replaceChildren();
+  const t = el('div', 't'); t.append(el('h2', null, S.ruta));
+  if (m) { const e = infoEstado(m); t.append(etq(e.texto, e.tipo, e.icono)); }
+  cab.append(t);
+  if (!m) {
+    cab.append(el('p', 'nota', 'Esta ruta no tiene clientes programados hoy.'));
+  } else {
+    const k = el('div', 'kpis');
+    const kpi = (l, v, chico) => { const d = el('div', 'kpi'); d.append(el('div', 'l', l), el('div', 'v' + (chico ? ' chico' : ''), v)); return d; };
+    k.append(kpi('Visitados', `${m.vis} de ${m.prog}`), kpi('Faltan', String(m.faltan)),
+      kpi('Unidad', m.unidad ? m.unidad.Unidad : 'Sin turno', true),
+      kpi('Último registro', m.unidad && m.unidad['Último registro'] ? `${m.unidad['Último registro']} (hace ${m.unidad['Minutos sin registrar']} min)` : '—', true));
+    cab.append(k);
+    const barra = el('div', 'barra grande'); const f = el('span', 'b-' + infoEstado(m).tipo); f.style.width = (m.pct || 0) + '%'; barra.append(f); cab.append(barra);
+    const linea = [];
+    if (m.siguiente) linea.push('Sigue: ' + m.siguiente.Cliente);
+    if (m.inicio) linea.push(`Turno desde ${m.inicio}` + (m.esperado !== null ? ` · por la hora debería llevar ${m.esperado}%` : ''));
+    if (linea.length) cab.append(el('p', 'nota', linea.join(' · ')));
+  }
+  $('detalle-lista-titulo').textContent = 'Clientes de hoy';
+  const filas = C.seg.filter((x) => x.Ruta === S.ruta);
+  const susp = D.rutas.filter((r) => r.Ruta === S.ruta && !solicitud(r) && tocaDia(r, C.E.hoy) && suspendido(r, C.E.hoy));
+  $('detalle-lista-nota').textContent = filas.length ? `${filas.filter((x) => x.Estado !== 'Pendiente').length} visitados de ${filas.filter((x) => x.Estado !== 'Fuera de programa').length}` : '';
+  const cont = $('detalle-lista');
+  if (!filas.length && !susp.length) { vacio(cont, 'Sin clientes programados hoy.'); return; }
+  const sig = filas.find((x) => x.Estado === 'Pendiente');
+  const nodos = filas.map((x) => {
+    const row = el('div', 'cliente' + (x === sig ? ' siguiente' : ''));
+    row.append(el('span', 'n', x.Orden === null ? '·' : String(x.Orden)));
     const c = el('span', 'c', x.Cliente);
-    if (x['Visita #'] !== null) {
-      const fuera = x['Lugar en la lista'] && x['Visita #'] !== x['Lugar en la lista'];
-      c.append(el('span', fuera ? 'fuera' : 'h', `  · visita ${x['Visita #']}${x.Hora ? ' a las ' + x.Hora : ''}`));
-    }
-    li.append(c, chip(x.Estado));
-    return li;
-  }));
+    if (x.Hora) {
+      const fuera = x['Lugar en la lista'] && x['Visita #'] !== null && x['Visita #'] !== x['Lugar en la lista'];
+      c.append(el('small', fuera ? 'fuera' : null, `${x.Hora} · visita ${x['Visita #']}` + (fuera ? ` (le tocaba ${x['Lugar en la lista']})` : '')));
+    } else if (x === sig) c.append(el('small', null, 'Siguiente'));
+    row.append(c, etqDe(x.Estado));
+    return row;
+  });
+  susp.forEach((r) => {
+    const row = el('div', 'cliente');
+    row.append(el('span', 'n', '·'));
+    const c = el('span', 'c', r.Cliente); c.append(el('small', null, 'Suspendido' + (r['Motivo suspensión'] ? ': ' + r['Motivo suspensión'] : '')));
+    row.append(c, etq('Suspendido', 'neutro', '⏸'));
+    nodos.push(row);
+  });
+  cont.replaceChildren(...nodos);
 }
 
+/* Roll Off: tablero por chofer, se arrastra con ⠿ o se mueve con «Mover a…» */
+function renderRollOff(m) {
+  const ro = C.ro;
+  const cab = $('detalle-cab'); cab.replaceChildren();
+  const t = el('div', 't'); t.append(el('h2', null, 'R_ROLLOFF'));
+  if (m) { const e = infoEstado(m); t.append(etq(e.texto, e.tipo, e.icono)); }
+  cab.append(t);
+  const k = el('div', 'kpis');
+  const kpi = (l, v) => { const d = el('div', 'kpi'); d.append(el('div', 'l', l), el('div', 'v', v)); return d; };
+  k.append(kpi('Servicios hoy', String(ro.total)), kpi('Hechos', String(ro.hechos)), kpi('Sin chofer', String(ro.sinChofer.length)), kpi('De días anteriores', String(ro.atrasados.length)));
+  cab.append(k);
+  cab.append(el('p', 'nota', 'Los servicios se capturan en la pestaña «Asignación Roll Off». Aquí puedes pasar un servicio Pendiente a otro chofer: la app del chofer lo ve en menos de 2 minutos.'));
+
+  $('detalle-lista-titulo').textContent = 'Asignación por chofer';
+  $('detalle-lista-nota').textContent = 'Arrastra con ⠿';
+  const servicios = ro.hoy.concat(ro.atrasados);
+  const grupos = new Map();
+  if (ro.sinChofer.length || servicios.some((s) => !String(s.Chofer || '').trim())) grupos.set('', []);
+  servicios.forEach((s) => { const k2 = String(s.Chofer || '').trim(); if (!grupos.has(k2)) grupos.set(k2, []); grupos.get(k2).push(s); });
+  (D.choferes || []).forEach((ch) => { if (!grupos.has(ch)) grupos.set(ch, []); });
+  const orden = Array.from(grupos.keys()).sort((a, b) => (a === '' ? -1 : b === '' ? 1 : (grupos.get(b).length - grupos.get(a).length) || a.localeCompare(b)));
+  const tablero = el('div', 'ro-tablero');
+  orden.forEach((ch) => {
+    const lista = grupos.get(ch);
+    if (ch && !lista.length && orden.length > 8) return;   // choferes sin servicios: solo como destino de «Mover a…»
+    const col = el('div', 'ro-col' + (ch ? '' : ' sin-chofer'));
+    col.dataset.chofer = ch;
+    const h = el('h3'); h.append(el('span', null, ch || 'Sin chofer'), el('span', 'nota', String(lista.length)));
+    col.append(h);
+    if (!lista.length) col.append(el('p', 'vacio', 'Suelta aquí un servicio'));
+    lista.sort((a, b) => (Number(a.Orden) || 99) - (Number(b.Orden) || 99)).forEach((s) => col.append(tarjetaServicio(s)));
+    tablero.append(col);
+  });
+  const cont = $('detalle-lista');
+  if (!servicios.length) { cont.replaceChildren(el('p', 'vacio', 'No hay servicios de Roll Off para hoy. Captúralos en la pestaña «Asignación Roll Off».')); return; }
+  cont.replaceChildren(tablero);
+}
+
+function tarjetaServicio(s) {
+  const pend = s.Estado === 'Pendiente';
+  const card = el('div', 'ro-serv'); card.dataset.id = s.ID || '';
+  const asa = el('span', 'asa', '⠿');
+  asa.setAttribute('aria-label', 'Arrastrar ' + s.Cliente);
+  if (!pend || !s.ID) asa.setAttribute('aria-disabled', 'true');
+  else asa.addEventListener('pointerdown', (ev) => iniciarArrastre(ev, s, card));
+  const c = el('span', 'c', s.Cliente);
+  const det = [s.Servicio, s.Tamaño].filter(Boolean).join(' · ');
+  const extra = s.F && s.F < C.E.hoy ? `Del ${s.F.slice(8, 10)}/${s.F.slice(5, 7)}` : (s.Hora ? 'Hecho ' + s.Hora : '');
+  if (det || extra) c.append(el('small', null, [det, extra].filter(Boolean).join(' · ')));
+  const e = s.F && s.F < C.E.hoy && pend ? etq('Atrasado', 'bad') : etqDe(s.Estado);
+  card.append(asa, c, e);
+  if (pend && s.ID) {
+    const sel = el('select');
+    sel.setAttribute('aria-label', 'Mover ' + s.Cliente + ' a otro chofer');
+    sel.append(new Option(s.Chofer ? 'Mover a…' : 'Asignar a…', ''));
+    (D.choferes || []).filter((ch) => ch !== s.Chofer).forEach((ch) => sel.append(new Option(ch, ch)));
+    sel.onchange = () => { if (sel.value) moverServicio(s, sel.value); };
+    card.append(sel);
+  }
+  return card;
+}
+
+/* Arrastre con el dedo o el mouse (Pointer Events) */
+let arrastre = null;
+function iniciarArrastre(ev, s, card) {
+  ev.preventDefault();
+  const fantasma = card.cloneNode(true); fantasma.classList.add('ro-fantasma');
+  const r = card.getBoundingClientRect();
+  fantasma.style.left = r.left + 'px'; fantasma.style.top = r.top + 'px';
+  document.body.append(fantasma);
+  card.classList.add('arrastrando');
+  arrastre = {s, card, fantasma, dx: ev.clientX - r.left, dy: ev.clientY - r.top, destino: null};
+  ev.target.setPointerCapture && ev.target.setPointerCapture(ev.pointerId);
+  ev.target.addEventListener('pointermove', moverArrastre);
+  ev.target.addEventListener('pointerup', soltarArrastre, {once: true});
+  ev.target.addEventListener('pointercancel', soltarArrastre, {once: true});
+}
+function moverArrastre(ev) {
+  if (!arrastre) return;
+  arrastre.fantasma.style.left = (ev.clientX - arrastre.dx) + 'px';
+  arrastre.fantasma.style.top = (ev.clientY - arrastre.dy) + 'px';
+  if (ev.clientY < 120) window.scrollBy(0, -12); else if (ev.clientY > window.innerHeight - 140) window.scrollBy(0, 12);
+  const bajo = document.elementFromPoint(ev.clientX, ev.clientY);
+  const col = bajo && bajo.closest('.ro-col');
+  document.querySelectorAll('.ro-col.destino').forEach((c) => c.classList.remove('destino'));
+  const valido = col && col.dataset.chofer && col.dataset.chofer !== String(arrastre.s.Chofer || '').trim();
+  if (valido) col.classList.add('destino');
+  arrastre.destino = valido ? col.dataset.chofer : null;
+}
+function soltarArrastre(ev) {
+  if (!arrastre) return;
+  ev.target.removeEventListener('pointermove', moverArrastre);
+  const a = arrastre; arrastre = null;
+  a.fantasma.remove(); a.card.classList.remove('arrastrando');
+  document.querySelectorAll('.ro-col.destino').forEach((c) => c.classList.remove('destino'));
+  if (a.destino) moverServicio(a.s, a.destino);
+}
+
+let avisoT = null;
+function aviso(txt) { const p = $('aviso'); p.textContent = txt; p.hidden = false; clearTimeout(avisoT); avisoT = setTimeout(() => { p.hidden = true; }, 3500); }
+
+async function moverServicio(s, chofer) {
+  const fila = (D.rolloff || []).find((r) => String(r.ID) === String(s.ID));
+  if (!fila) return;
+  const antes = fila.Chofer;
+  fila.Chofer = chofer; calcular(); render();
+  aviso(`Moviendo ${s.Cliente} a ${chofer}…`);
+  try {
+    await srv('moverRollOff', {id: s.ID, chofer: chofer});
+    escribir(K_DATOS, JSON.stringify(D));
+    aviso(`Listo: ${s.Cliente} pasó a ${chofer}. Su app lo verá en menos de 2 minutos.`);
+  } catch (e) {
+    fila.Chofer = antes; calcular(); render();
+    aviso('No se pudo mover: ' + e.message);
+  }
+}
+
+/* Reportes de la pestaña Resumen */
 function renderReportes() {
   const fila = (D.indicadores || []).find((r) => String(r.Periodo || '').indexOf(S.periodo) === 0);
   const campos = ['Servicios', 'Recolectados', 'No recolectados', 'Recuperados', 'kg', 'Volumen m³'];
@@ -794,44 +1064,63 @@ function renderReportes() {
   if (!rows.length) { vacio(ul, 'Todavía no hay días completos registrados con la app.'); return; }
   ul.replaceChildren(...rows.map((r) => {
     const p = r['Porcentaje final'];
-    const li = el('li', 'item ' + (typeof p !== 'number' ? '' : p >= 95 ? 'ok' : p >= 80 ? 'warn' : 'bad'));
-    li.append(el('span', 'c', r.Ruta), el('span', 'h', `${r['Porcentaje en su día'] ?? '—'}% en su día · ${p ?? '—'}% final`));
+    const li = el('li', 'item');
+    const t = el('div', 't'); t.append(el('span', null, r.Ruta), etq(`${p ?? '—'}% final`, typeof p !== 'number' ? 'neutro' : p >= 95 ? 'ok' : p >= 80 ? 'warn' : 'bad'));
+    li.append(t, el('div', 'h', `${r['Porcentaje en su día'] ?? '—'}% en su día`));
     return li;
   }));
 }
 
+/* Recuperaciones */
 function renderRecuperaciones() {
   const r = resumenes().rec;
-  $('rec-barra').style.width = (r.pct || 0) + '%';
+  const barra = $('rec-barra'); barra.style.width = (r.pct || 0) + '%'; barra.className = 'b-ok';
   $('rec-texto').textContent = r.total ? `${r.pct}% recuperado: ${r.recu} de ${r.total} servicios por recuperar (últimos 30 días).` : 'No hay servicios por recuperar en los últimos 30 días.';
-  const k = [['Se pierden mañana', r.manana, 'c-bad'], ['Pendientes', r.pend, 'c-warn'], ['Visitas perdidas', r.perd, 'c-bad'], ['Recuperadas', r.recu, 'c-ok']];
-  $('rec-kpis').replaceChildren(...k.map(([l, v, c]) => { const d = el('div', 'kpi'); d.append(el('div', 'l', l), el('div', 'v ' + (v > 0 ? c : ''), String(v))); return d; }));
+  const k = [['Se pierden mañana', r.manana, 'bad'], ['Pendientes', r.pend, 'warn'], ['Visitas perdidas', r.perd, 'bad'], ['Recuperadas', r.recu, 'ok']];
+  $('rec-kpis').replaceChildren(...k.map(([l, v, tipo]) => { const d = el('div', 'kpi'); d.append(el('div', 'l', l), v > 0 ? etq(String(v), tipo) : el('div', 'v', '0')); return d; }));
   document.querySelectorAll('#rec-filtro button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.f === S.recF ? 'true' : 'false'));
   const ul = $('recuperaciones');
   const rows = deRuta(C.recs).filter((x) => !S.recF || x.Estado === S.recF);
-  if (!rows.length) { vacio(ul, C.recs.length ? 'Sin servicios en este filtro.' : 'Sin servicios por recuperar. El seguimiento empieza con el primer servicio registrado.'); return; }
+  if (!rows.length) { vacio(ul, C.recs.length ? 'Sin servicios en este filtro.' : 'Sin servicios por recuperar.'); return; }
   ul.replaceChildren(...rows.slice(0, 200).map((x) => {
-    const urg = x['Se pierde en (días)'] === 1 || x.Estado === 'Visita perdida';
-    const li = el('li', 'item ' + (x.Estado === 'Recuperado' ? 'ok' : urg ? 'bad' : 'warn'));
-    const t = el('div', 't'); t.append(el('span', null, x.Cliente), chip(x.Estado));
-    let detalle = `${x.Ruta} · programado ${x['Fecha programada']} · ${x['Días de atraso']} día${x['Días de atraso'] === 1 ? '' : 's'} de atraso`;
-    if (x['Se pierde en (días)'] !== null) detalle += ` · se pierde en ${x['Se pierde en (días)']} día${x['Se pierde en (días)'] === 1 ? '' : 's'}`;
-    if (x['Recuperado el']) detalle += ` · recuperado el ${x['Recuperado el']}`;
-    li.append(t, el('div', 'h', detalle), el('div', 'h', x.Motivo));
+    const li = el('li', 'item');
+    const urg = x['Se pierde en (días)'] === 1;
+    const t = el('div', 't'); t.append(el('span', null, x.Cliente), urg ? etq('Se pierde mañana', 'bad') : etqDe(x.Estado));
+    let det = `${x.Ruta} · programado ${x['Fecha programada'].slice(8, 10)}/${x['Fecha programada'].slice(5, 7)} · ${x['Días de atraso']} día${x['Días de atraso'] === 1 ? '' : 's'} de atraso`;
+    if (x['Se pierde en (días)'] !== null && !urg) det += ` · se pierde en ${x['Se pierde en (días)']} días`;
+    if (x['Recuperado el']) det += ` · recuperado el ${x['Recuperado el'].slice(8, 10)}/${x['Recuperado el'].slice(5, 7)}`;
+    li.append(t, el('div', 'h', det), el('div', 'h', x.Motivo));
     return li;
   }));
 }
 
+/* Alertas */
 function renderAlertas() {
-  const r = resumenes().alr;
+  const items = resumenes().atender;
+  const alta = items.filter((x) => x.Prioridad === 'Alta').length;
+  $('atender-n').textContent = items.length ? `${items.length} · ${alta} urgente${alta === 1 ? '' : 's'}` : '';
+  const ula = $('atender-lista');
+  if (!items.length) vacio(ula, 'Todo en orden: no hay pendientes urgentes.');
+  else ula.replaceChildren(...items.map((x) => {
+    const li = el('li', 'item');
+    const t = el('div', 't'); t.append(el('span', null, x.Tipo + ' · ' + x.Ruta), etq(x.Prioridad === 'Alta' ? 'Urgente' : 'Revisar', x.Prioridad === 'Alta' ? 'bad' : 'warn'));
+    li.append(t, el('div', 'd', x['Qué pasa']), el('div', 'h', '→ ' + x['Qué hacer']));
+    if (x.Ruta && (x.Ruta === ROLLOFF || C.rutas.some((m) => m.ruta === x.Ruta))) {
+      const b = el('button', 'btn-link', 'Ver ruta'); b.type = 'button';
+      b.onclick = () => { S.ruta = x.Ruta; S.vista = 'rutas'; render(); window.scrollTo({top: 0}); };
+      li.append(b);
+    }
+    return li;
+  }));
+  const dias = S.alr7 ? 6 : 1;
   document.querySelectorAll('#alr-ventana button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.v === '7') === S.alr7 ? 'true' : 'false'));
   document.querySelectorAll('#alr-filtro button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.f === S.alrF ? 'true' : 'false'));
   const ul = $('alertas-ruta');
-  const rows = r.lista.filter((x) => !S.alrF || x.Tipo === S.alrF);
+  const rows = deRuta(C.alr).filter((x) => x['Días atrás'] <= dias && (!S.alrF || x.Tipo === S.alrF));
   if (!rows.length) vacio(ul, 'Sin alertas de recorrido en este periodo.');
   else ul.replaceChildren(...rows.map((x) => {
-    const li = el('li', 'item ' + (x.Tipo === 'Fuera de orden' ? 'warn' : 'bad'));
-    const t = el('div', 't'); t.append(el('span', null, `${x.Ruta} · ${x.Unidad || 'sin unidad'}`), chip(x.Tipo));
+    const li = el('li', 'item');
+    const t = el('div', 't'); t.append(el('span', null, `${x.Ruta} · ${x.Unidad || 'sin unidad'}`), etqDe(x.Tipo));
     li.append(t, el('div', 'd', x.Detalle), el('div', 'h', `${x.Jornada}${x.Hora ? ' ' + x.Hora : ''}`));
     return li;
   }));
@@ -839,8 +1128,8 @@ function renderAlertas() {
   const hoja = deRuta(D.alertas).slice().reverse().slice(0, 15);
   if (!hoja.length) vacio(ulh, 'Sin alertas registradas.');
   else ulh.replaceChildren(...hoja.map((a) => {
-    const li = el('li', 'item ' + (abierta(a) ? 'bad' : 'ok'));
-    const t = el('div', 't'); t.append(el('span', null, `${a.Tipo || 'Alerta'} · ${a.Ruta || ''}`), chip(a.Estado || 'Sin estado'));
+    const li = el('li', 'item');
+    const t = el('div', 't'); t.append(el('span', null, `${a.Tipo || 'Alerta'} · ${a.Ruta || ''}`), abierta(a) ? etq(a.Estado || 'Abierta', 'bad') : etq(a.Estado || 'Cerrada', 'ok'));
     li.append(t, el('div', 'd', a['Detalle para la oficina'] || ''), el('div', 'h', `${a.Creada || ''} · ${a.Unidad || ''}`));
     return li;
   }));
@@ -848,11 +1137,30 @@ function renderAlertas() {
   const comb = deRuta(D.combustible).slice().reverse().slice(0, 15);
   if (!comb.length) vacio(ulc, 'Sin eventos de combustible detectados.');
   else ulc.replaceChildren(...comb.map((c) => {
-    const li = el('li', 'item warn');
+    const li = el('li', 'item');
     li.append(el('div', 't', `${c.Unidad || ''} · ${c.Litros || '—'} L`), el('div', 'h', `${c.Detectado || ''} · ${c.Resultado || ''} · ${c.Ruta || ''}`));
     return li;
   }));
 }
+
+/* ---------- Eventos ---------- */
+document.querySelectorAll('.lim').forEach((s) => { s.textContent = String(LIM[s.dataset.k]); });
+$('btn-actualizar').addEventListener('click', () => cargar(true));
+$('volver').addEventListener('click', () => { S.ruta = ''; render(); window.scrollTo({top: 0}); });
+document.querySelectorAll('.abajo button').forEach((b) => b.addEventListener('click', () => {
+  S.ruta = '';   // los botones de abajo muestran todas las rutas (en foco); para filtrar, toca una ruta arriba
+  S.vista = b.dataset.vista; render(); window.scrollTo({top: 0, behavior: 'smooth'});
+}));
+document.querySelectorAll('#periodos button').forEach((b) => b.addEventListener('click', () => { S.periodo = b.dataset.p; renderReportes(); }));
+document.querySelectorAll('#rec-filtro button').forEach((b) => b.addEventListener('click', () => { S.recF = b.dataset.f; renderRecuperaciones(); }));
+document.querySelectorAll('#alr-ventana button').forEach((b) => b.addEventListener('click', () => { S.alr7 = b.dataset.v === '7'; renderAlertas(); }));
+document.querySelectorAll('#alr-filtro button').forEach((b) => b.addEventListener('click', () => { S.alrF = b.dataset.f; renderAlertas(); }));
+$('foco-listo').addEventListener('click', () => { $('foco').hidden = true; renderBarraRutas(); });
+$('foco-todas').addEventListener('click', () => { S.foco = null; guardarFoco(); render(); });
+$('foco-ninguna').addEventListener('click', () => { S.foco = new Set(); renderFoco(); });
+$('foco-ver-todas').addEventListener('click', () => { S.foco = null; S.ruta = ''; guardarFoco(); render(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D && !arrastre) cargar(); });
+setInterval(() => { if (document.visibilityState === 'visible' && !arrastre) cargar(); }, LIM.recargaMin * 60 * 1000);
 
 /* ---------- Conexión con Apps Script (v2: la app vive en GitHub Pages) ---------- */
 // Pega aquí la URL de la aplicación web de Apps Script (la que termina en /exec).
@@ -944,20 +1252,6 @@ function iniciar() {
 $('pin-form').addEventListener('submit', entrar);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-document.querySelectorAll('.lim').forEach((s) => { s.textContent = String(LIM[s.dataset.k]); });
-$('btn-actualizar').addEventListener('click', () => cargar(true));
-$('atender-mas').addEventListener('click', () => { S.verTodo = true; renderAtender(); });
-document.querySelectorAll('.abajo button').forEach((b) => b.addEventListener('click', () => { S.vista = b.dataset.vista; render(); const v = $('vista-' + S.vista); if (v) v.scrollIntoView({behavior: 'smooth', block: 'start'}); }));
-document.querySelectorAll('#periodos button').forEach((b) => b.addEventListener('click', () => { S.periodo = b.dataset.p; renderReportes(); }));
-document.querySelectorAll('#rec-filtro button').forEach((b) => b.addEventListener('click', () => { S.recF = b.dataset.f; renderRecuperaciones(); }));
-document.querySelectorAll('#alr-ventana button').forEach((b) => b.addEventListener('click', () => { S.alr7 = b.dataset.v === '7'; renderNav(); renderAlertas(); }));
-document.querySelectorAll('#alr-filtro button').forEach((b) => b.addEventListener('click', () => { S.alrF = b.dataset.f; renderAlertas(); }));
-$('foco-listo').addEventListener('click', () => { $('foco').hidden = true; renderRutas(); });
-$('foco-todas').addEventListener('click', () => { S.foco = null; guardarFoco(); render(); });
-$('foco-ninguna').addEventListener('click', () => { S.foco = new Set(); renderFoco(); });
-$('foco-ver-todas').addEventListener('click', () => { S.foco = null; S.ruta = ''; guardarFoco(); render(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D) cargar(); });
-setInterval(() => { if (document.visibilityState === 'visible') cargar(); }, LIM.recargaMin * 60 * 1000);
 iniciar();
 </script>
 </body>
