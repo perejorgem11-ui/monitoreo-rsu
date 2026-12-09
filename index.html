@@ -422,6 +422,9 @@ function diff(a, b) { const p = (d) => { const [y, mo, da] = d.split('-').map(Nu
 function fecha(s) { const p = parse(s); return p ? iso(p.y, p.mo, p.d) : null; }
 // La jornada empieza a las 6:00: lo registrado antes cuenta para el día anterior.
 const esNoche = (ruta) => /NOCHE/i.test(String(ruta || ''));
+// Ventana de las rutas de noche: solo cuentan visitas por GPS de 19:00 a 05:00 (las de día son de otras rutas que pasan cerca)
+const NOCHE = {desde: '19:00', hasta: '05:00', desdeMin: 19 * 60};
+const enVentanaNoche = (hhmm) => hhmm >= NOCHE.desde || hhmm < NOCHE.hasta;
 const esCamioneta = (ruta) => /^C_/i.test(String(ruta || ''));          // rutas de camioneta
 const unidadCamioneta = (u) => /^(P_|F-?350)/i.test(String(u || '').trim());
 function jornada(s) { const p = parse(s); if (!p) return null; const d = iso(p.y, p.mo, p.d); return p.hasTime && p.h < 6 ? addDays(d, -1) : d; }
@@ -541,8 +544,8 @@ function aplicarGps(E, seg) {
   E.turnos.filter((t) => t.Jornada === E.hoy && t.Unidad).forEach((t) => { if (!turnoU.has(t.Ruta)) turnoU.set(t.Ruta, new Set()); turnoU.get(t.Ruta).add(normU(t.Unidad)); });
   const rutas = new Map();
   seg.forEach((x) => { if (x.Estado !== 'Fuera de programa') { if (!rutas.has(x.Ruta)) rutas.set(x.Ruta, []); rutas.get(x.Ruta).push(x); } });
-  // Rutas de noche: solo visitas desde las 14:00 (o de madrugada).
-  const vale = (ruta) => (v) => !esNoche(ruta) || v.ent >= '14:00' || v.ent < '06:00';
+  // Rutas de noche: solo visitas dentro de la ventana de noche (19:00 a 05:00), de cualquier unidad.
+  const vale = (ruta) => (v) => !esNoche(ruta) || enVentanaNoche(v.ent);
   // 1) Unidad principal de cada ruta: la del turno, o la que tocó más clientes de la ruta (C_: camionetas P_ y F-350).
   const principal = new Map();
   for (const [ruta, filas] of rutas) {
@@ -577,8 +580,7 @@ function aplicarGps(E, seg) {
       let vs = todas.filter((v) => us.includes(v.u));
       if (!vs.length) {
         const otras = Array.from(rutasCliente.get(k) || []).filter((r) => r !== ruta);
-        vs = todas.filter((v) => !otras.some((r) => (principal.get(r) || []).includes(v.u)))
-          .filter((v) => !esNoche(ruta) || v.ent >= '18:00' || v.ent < '06:00');   // ruta de noche: otra unidad solo de noche
+        vs = todas.filter((v) => !otras.some((r) => (principal.get(r) || []).includes(v.u)));
       }
       if (!vs.length) return;
       vs.sort((a, b) => a.ent.localeCompare(b.ent));
@@ -953,7 +955,7 @@ function modeloRutas() {
     const u = unidades.find((x) => x.Ruta === r.Ruta);
     let estado = r.Estado === 'A tiempo' ? 'En ruta' : r.Estado;
     if (estado !== 'Terminada' && u && u.Estado === 'Sin actividad') estado = 'Detenida';
-    if (/NOCHE/i.test(r.Ruta) && E.ahora < 18 * 60 && r.Visitados === 0) estado = 'Turno de noche';
+    if (/NOCHE/i.test(r.Ruta) && E.ahora < NOCHE.desdeMin && r.Visitados === 0) estado = 'Turno de noche';
     const sinReg = filas.filter((x) => x.Estado === 'Visitado sin registro').length;
     return {ruta: r.Ruta, prog: r.Programados, vis: r.Visitados, faltan: r.Faltan, pct: r['Avance %'], esperado: r['Esperado %'],
       inicio: r['Inicio de turno'], estado, ultimo: visitadas[0] || null, siguiente: siguiente || null, unidad: u || null,
