@@ -455,7 +455,10 @@ const nf = new Intl.NumberFormat('es-MX', {maximumFractionDigits: 1});
 function contexto(d) {
   const hoy = d.hora < 6 ? addDays(d.fecha, -1) : d.fecha;
   const ahora = d.hora * 60 + d.minuto + (d.hora < 6 ? 1440 : 0);
-  return {hoy, ahora, rutas: d.rutas, servicios: d.servicios, turnos: d.turnos, novo: d.novo && d.novo.jornada === hoy ? d.novo : null};
+  // Roll Off va aparte (su tablero sale de «Asignación Roll Off»): no cuenta en el avance de la ruta del cliente
+  // ni marca recuperaciones. Se reconoce por las columnas que llena la app del chofer o por la ruta R_ROLLOFF.
+  const esRO = (s) => !!(s['Servicio Roll Off'] || s['Asignación Roll Off']) || String(s.Ruta || '').toUpperCase() === 'R_ROLLOFF';
+  return {hoy, ahora, rutas: d.rutas, servicios: d.servicios.filter((s) => !esRO(s)), serviciosRO: d.servicios.filter(esRO), turnos: d.turnos, novo: d.novo && d.novo.jornada === hoy ? d.novo : null};
 }
 
 function calcSeguimiento(E) {
@@ -514,10 +517,10 @@ function aplicarGps(E, seg) {
   const gps = {unidadRuta: new Map(), actualizado: E.novo ? E.novo.actualizado : null};
   if (!E.novo) return gps;
   const porCliente = new Map();   // cliente normalizado → visitas
-  E.novo.visitas.forEach(([unidad, clientes, geocerca, ent, sal, min]) => {
+  E.novo.visitas.forEach(([unidad, clientes, geocerca, ent, sal, min, dist, tipo]) => {
     (Array.isArray(clientes) ? clientes : [clientes]).forEach((cl) => {
       const k = normC(cl); if (!porCliente.has(k)) porCliente.set(k, []);
-      porCliente.get(k).push({unidad, u: normU(unidad), geocerca, ent, sal, min});
+      porCliente.get(k).push({unidad, u: normU(unidad), geocerca, ent, sal, min, dist: dist || 0, tipo: tipo || 'dentro'});
     });
   });
   const turnoU = new Map();
@@ -541,7 +544,9 @@ function aplicarGps(E, seg) {
       const vs = (porCliente.get(normC(x.Cliente)) || []).filter((v) => us.includes(v.u)).sort((a, b) => a.ent.localeCompare(b.ent));
       if (!vs.length) return;
       const tot = vs.reduce((a, v) => a + (v.min || 0), 0);
-      x.gps = {unidad: vs[0].unidad, ent: vs[0].ent, sal: vs[vs.length - 1].sal, min: tot, veces: vs.length, dentro: vs.some((v) => !v.sal)};
+      const entro = vs.some((v) => v.tipo === 'dentro');
+      x.gps = {unidad: vs[0].unidad, ent: vs[0].ent, sal: vs[vs.length - 1].sal, min: tot, veces: vs.length, dentro: vs.some((v) => !v.sal),
+        entro, dist: entro ? 0 : Math.min(...vs.map((v) => v.dist))};
       if (x.Estado === 'Pendiente') { x.Estado = 'Visitado sin registro'; x.Hora = vs[0].ent; }
     });
   }
@@ -775,6 +780,12 @@ const deRuta = (rows) => rows.filter((x) => incluye(x.Ruta));
 /* ---------- Etiquetas de estado: ícono + palabra ---------- */
 const ICONO = {ok: '✓', warn: '⏱', bad: '!', neutro: '○', info: '●', gps: '◎'};
 function etq(texto, tipo, icono) { return el('span', 'etq e-' + tipo, (icono || ICONO[tipo]) + ' ' + texto); }
+/* Texto de una visita por GPS: unidad, horario y si entró o se quedó cerca */
+function textoGps(v) {
+  const hora = `${v.ent}${v.dentro ? ' · sigue ahí' : v.sal ? '–' + v.sal : ''}`;
+  const como = v.entro ? (!v.dentro && v.min < 2 ? 'solo pasó por la geocerca' : `${v.min} min dentro de la geocerca`) : `parado ${v.min} min ${v.dist < 5 ? 'en la orilla' : 'a ' + v.dist + ' m'} de la geocerca`;
+  return `GPS ${v.unidad}: ${hora} · ${como}${v.veces > 1 ? ' (' + v.veces + ' veces)' : ''}`;
+}
 function tipoDe(t) {
   t = String(t || '');
   if (/sin registro/i.test(t)) return 'gps';
@@ -997,7 +1008,7 @@ function renderListaClientes() {
       const row = el('div', 'cliente' + (x.Estado === 'Visitado sin registro' ? ' sin-registro' : ''));
       row.append(el('span', 'n', x.Orden === null ? '·' : String(x.Orden)));
       const c = el('span', 'c', x.Cliente);
-      if (x.gps) { const v = x.gps; c.append(el('small', S.lista === 'gps' ? 'gps' : null, (S.lista === 'reg' && x.Hora ? `Registro ${x.Hora} · ` : '') + `GPS ${v.unidad}: ${v.ent}${v.dentro ? ' · sigue dentro' : v.sal ? '–' + v.sal : ''} · ${!v.dentro && v.min < 2 ? 'solo pasó' : v.min + ' min'}`)); }
+      if (x.gps) c.append(el('small', S.lista === 'gps' ? 'gps' : null, (S.lista === 'reg' && x.Hora ? `Registro ${x.Hora} · ` : '') + textoGps(x.gps)));
       else if (x.Hora) c.append(el('small', null, x.Hora));
       row.append(c, S.lista === 'reg' ? etqDe(x.Estado) : el('span'));
       nodos.push(row);
@@ -1074,8 +1085,7 @@ function renderDetalle() {
       c.append(el('small', fuera ? 'fuera' : null, `${x.Hora} · visita ${x['Visita #']}` + (fuera ? ` (le tocaba ${x['Lugar en la lista']})` : '')));
     } else if (x === sig) c.append(el('small', null, 'Siguiente'));
     if (x.gps) {
-      const g = x.gps, solo = !g.dentro && g.min < 2;
-      c.append(el('small', x.Estado === 'Visitado sin registro' ? 'gps' : null, `GPS ${g.unidad}: ${g.ent}${g.dentro ? ' · sigue dentro' : g.sal ? '–' + g.sal : ''} · ${solo ? 'solo pasó' : g.min + ' min en la geocerca'}${g.veces > 1 ? ' (' + g.veces + ' entradas)' : ''}`));
+      c.append(el('small', x.Estado === 'Visitado sin registro' ? 'gps' : null, textoGps(x.gps)));
     }
     if (x.Estado === 'Visitado sin registro') row.classList.add('sin-registro');
     row.append(c, etqDe(x.Estado));
