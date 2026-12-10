@@ -1051,7 +1051,7 @@ function renderDia() {
   const pasado = !!(S.dia && D.diaPasado === S.dia);
   $('dia-input').closest('.dia-sel').classList.toggle('activo', !!S.dia);
   const hoy = hoyApp();
-  if (hoy) { $('dia-input').max = addDays(hoy, -1); $('dia-input').min = addDays(hoy, -60); }
+  if (hoy) { $('dia-input').max = hoy; $('dia-input').min = addDays(hoy, -60); }   // elegir hoy (o «Hoy» en la Mac) regresa al tablero normal
   if (!S.dia) { $('aviso-dia').hidden = true; return; }
   if (!pasado) return;
   $('aviso-dia').hidden = false;
