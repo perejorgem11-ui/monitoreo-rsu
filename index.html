@@ -210,6 +210,13 @@
 .ro-gps .c{display:grid;gap:2px;min-width:0}
 .ro-gps .cliente{flex-wrap:wrap;align-items:flex-start}
 .ro-gps .c{flex:1 1 100%}
+
+  /* v2.4 · Ver otro día */
+  .dia-sel { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--linea); background: var(--panel); color: var(--fg); margin-left: auto; cursor: pointer; }
+  .dia-sel input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+  .dia-sel.activo { background: var(--primario-claro); border-color: var(--primario-2); color: var(--primario-2); }
+  .aviso-dia { margin: 0; padding: 9px 12px; border-radius: 10px; background: #EEF1F5; border: 1px solid var(--linea); font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  @media (prefers-color-scheme: dark) { .aviso-dia { background: #222A35; } }
   </style>
 </head>
 <body>
@@ -254,6 +261,10 @@
         <p class="sub">Actualizado <span id="actualizado">—</span></p>
       </div>
     </div>
+    <label class="dia-sel" title="Ver otro día">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V2zm12 8H5v9h14v-9zM5 8h14V6H5v2z"/></svg>
+      <input type="date" id="dia-input" aria-label="Ver otro día">
+    </label>
     <button type="button" class="btn-icono" id="btn-actualizar" aria-label="Actualizar datos">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 4a8 8 0 0 1 7.4 5H17v2h6V5h-2v2.5A10 10 0 1 0 22 12h-2a8 8 0 1 1-8-8z"/></svg>
     </button>
@@ -276,6 +287,7 @@
 
   <main id="main">
     <p class="aviso-foco" id="aviso-foco" hidden><span id="aviso-foco-txt"></span> <button type="button" class="btn-link" id="foco-ver-todas">Ver todas</button></p>
+    <p class="aviso-dia" id="aviso-dia" hidden><span id="aviso-dia-txt"></span> <button type="button" class="btn-link" id="dia-hoy">Volver a hoy</button></p>
     <p class="cargando" id="cargando">Cargando datos de la hoja…</p>
     <p class="error" id="error" hidden></p>
 
@@ -478,8 +490,17 @@ function contexto(d) {
   const esRO = (s) => !!(s['Servicio Roll Off'] || s['Asignación Roll Off']) || String(s.Ruta || '').toUpperCase() === 'R_ROLLOFF';
   // Rutas de noche (NOCHE en el nombre): lo registrado hoy entre 6:00 y 14:00 es la noche anterior, no cuenta hoy.
   const deAnoche = (ruta, f) => esNoche(ruta) && jornada(f) === hoy && (minDe(f, hoy) ?? 9999) < 14 * 60;
-  return {hoy, ahora, rutas: d.rutas, servicios: d.servicios.filter((s) => !esRO(s) && !deAnoche(s.Ruta, s['Fecha del servicio'])),
-    serviciosRO: d.servicios.filter(esRO), rolloff: d.rolloff || [], turnos: d.turnos.filter((t) => !deAnoche(t.Ruta, t.Inicio)), novo: d.novo && d.novo.jornada === hoy ? d.novo : null};
+  // Al ver un día anterior: lo que una ruta de noche registró la mañana siguiente (6:00–14:00) es de esa noche.
+  const manana = addDays(hoy, 1);
+  const [hy, hm, hd] = hoy.split('-').map(Number);
+  const mover = (x, campo) => {
+    const p = parse(x[campo]);
+    if (!p || !p.hasTime || p.h >= 14 || !esNoche(x.Ruta) || jornada(x[campo]) !== manana) return x;
+    return Object.assign({}, x, {[campo]: `${hd}/${hm}/${hy} ${pad(p.h)}:${pad(p.mi)}`, _deLaNoche: true}, 'Jornada' in x ? {Jornada: hoy} : {});
+  };
+  const serv = d.servicios.map((s) => mover(s, 'Fecha del servicio')), turn = d.turnos.map((t) => mover(t, 'Inicio'));
+  return {hoy, ahora, rutas: d.rutas, servicios: serv.filter((s) => !esRO(s) && (s._deLaNoche || !deAnoche(s.Ruta, s['Fecha del servicio']))),
+    serviciosRO: serv.filter(esRO), rolloff: d.rolloff || [], turnos: turn.filter((t) => t._deLaNoche || !deAnoche(t.Ruta, t.Inicio)), novo: d.novo && d.novo.jornada === hoy ? d.novo : null};
 }
 
 function calcSeguimiento(E) {
@@ -895,7 +916,7 @@ try { const g = JSON.parse(localStorage.getItem(FOCO_KEY) || 'null'); if (Array.
 function guardarFoco() { try { if (S.foco) localStorage.setItem(FOCO_KEY, JSON.stringify(Array.from(S.foco))); else localStorage.removeItem(FOCO_KEY); } catch (e) { /* sin almacenamiento */ } }
 const enFoco = (r) => !S.foco || S.foco.has(r);
 
-let D = null, C = null;
+let D = null, C = null, DH = null;   // D: lo que se ve; DH: datos de hoy
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; }
 function vacio(cont, texto) { cont.replaceChildren(el(cont.tagName === 'UL' ? 'li' : 'p', 'vacio', texto)); }
@@ -927,7 +948,10 @@ const ESTADO_RUTA = {
   'Atrasada': {tipo: 'warn', icono: '⏱', rank: 3},
   'En ruta': {tipo: 'ok', icono: '●', rank: 4},
   'Terminada': {tipo: 'ok', icono: '✓', rank: 5},
-  'Turno de noche': {tipo: 'neutro', icono: '☾', rank: 6}
+  'Turno de noche': {tipo: 'neutro', icono: '☾', rank: 6},
+  // Día anterior (ya terminado)
+  'Sin servicio': {tipo: 'bad', icono: '!', rank: 0},
+  'Incompleta': {tipo: 'warn', icono: '◐', rank: 1}
 };
 function tocaDia(r, d) {   // días marcados, sin contar suspensiones
   const marcados = DIAS.filter((k) => si(r[k]));
@@ -960,6 +984,7 @@ function modeloRutas() {
     let estado = r.Estado === 'A tiempo' ? 'En ruta' : r.Estado;
     if (estado !== 'Terminada' && u && u.Estado === 'Sin actividad') estado = 'Detenida';
     if (/NOCHE/i.test(r.Ruta) && E.ahora < NOCHE.desdeMin && r.Visitados === 0) estado = 'Turno de noche';
+    if (D.diaPasado) estado = r.Faltan <= 0 ? 'Terminada' : r.Visitados ? 'Incompleta' : 'Sin servicio';   // día ya cerrado
     const sinReg = filas.filter((x) => x.Estado === 'Visitado sin registro').length;
     return {ruta: r.Ruta, prog: r.Programados, vis: r.Visitados, faltan: r.Faltan, pct: r['Avance %'], esperado: r['Esperado %'],
       inicio: r['Inicio de turno'], estado, ultimo: visitadas[0] || null, siguiente: siguiente || null, unidad: u || null,
@@ -988,11 +1013,58 @@ function infoEstado(m) {
   return {tipo: e.tipo, icono: e.icono, texto: m.estado === 'Detenida' && m.unidad ? `Detenida ${m.unidad['Minutos sin registrar']} min` : m.estado};
 }
 
+/* ---------- Ver otro día (v2.4) ---------- */
+// El servidor recalcula las visitas por GPS de ese día con las geocercas y reglas ACTUALES y manda lo registrado en la app.
+const DIAS_VISTOS = new Map();
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+function fechaLarga(f) { const [y, m, d] = f.split('-').map(Number); return `${SEMANA[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} ${MESES[m - 1]}`; }
+function hoyApp() { const b = DH || D; return b ? (b.hora < 6 ? addDays(b.fecha, -1) : b.fecha) : null; }
+function datosDeDia(r) {
+  const b = DH || D;
+  return Object.assign({}, b, {fecha: addDays(r.fecha, 1), hora: 5, minuto: 59,   // día terminado (la jornada cierra a las 6:00)
+    generado: fechaLarga(r.fecha) + ' · día completo', servicios: r.servicios, turnos: r.turnos, rolloff: r.rolloff, novo: r.novo, novoError: r.novoError, diaPasado: r.fecha});
+}
+async function verDia(f, forzar) {
+  const hoy = hoyApp();
+  if (!f || f >= hoy) {
+    S.dia = ''; $('dia-input').value = '';
+    if (DH) { D = DH; calcular(); }
+    S.ruta = ''; S.lista = ''; render(); cargar();
+    return;
+  }
+  S.dia = f; $('dia-input').value = f;
+  if (DIAS_VISTOS.has(f) && !forzar) { D = datosDeDia(DIAS_VISTOS.get(f)); calcular(); S.lista = ''; render(); return; }
+  $('aviso-dia').hidden = false;
+  $('aviso-dia-txt').textContent = `Calculando ${fechaLarga(f)} con NOVO… (la primera vez tarda hasta 1 minuto)`;
+  $('btn-actualizar').classList.add('girando');
+  try {
+    const r = await srv('dia', {fecha: f}, 150000);
+    DIAS_VISTOS.set(f, r);
+    if (S.dia !== f) return;   // cambió de día mientras esperaba
+    D = datosDeDia(r); calcular(); S.lista = ''; render();
+  } catch (e) {
+    if (S.dia === f) $('aviso-dia-txt').textContent = `No se pudo calcular ${fechaLarga(f)}: ${e.message}.`;
+  } finally { $('btn-actualizar').classList.remove('girando'); }
+}
+function renderDia() {
+  const pasado = !!(S.dia && D.diaPasado === S.dia);
+  $('dia-input').closest('.dia-sel').classList.toggle('activo', !!S.dia);
+  const hoy = hoyApp();
+  if (hoy) { $('dia-input').max = addDays(hoy, -1); $('dia-input').min = addDays(hoy, -60); }
+  if (!S.dia) { $('aviso-dia').hidden = true; return; }
+  if (!pasado) return;
+  $('aviso-dia').hidden = false;
+  $('aviso-dia-txt').textContent = `Viendo ${fechaLarga(S.dia)} (día completo). GPS recalculado con las geocercas actuales` +
+    (D.novo ? '.' : D.novoError ? ` — NOVO no respondió: ${D.novoError}.` : ' — sin datos de NOVO.');
+}
+
 /* ---------- Dibujo ---------- */
 function render() {
   if (!C) return;
   $('cargando').hidden = true;
   $('actualizado').textContent = D.generado;
+  renderDia();
   renderBarraRutas(); renderFoco(); renderNav();
   const detalle = S.vista === 'rutas' && S.ruta;
   const enLista = S.vista === 'rutas' && !S.ruta && !!S.lista;
@@ -1088,7 +1160,7 @@ function renderListaRutas() {
   const problema = visibles.filter((m) => ['bad', 'warn'].includes(infoEstado(m).tipo) || m.estado === 'Sin iniciar').length;
   const p = $('resumen-dia'); p.replaceChildren();
   if (r.dia.prog) {
-    p.append('Hoy: ', el('b', null, String(r.dia.vis)), ' de ', el('b', null, String(r.dia.prog)), ` clientes visitados (${r.dia.pct}%)`);
+    p.append(S.dia ? fechaLarga(S.dia) + ': ' : 'Hoy: ', el('b', null, String(r.dia.vis)), ' de ', el('b', null, String(r.dia.prog)), ` clientes visitados (${r.dia.pct}%)`);
     if (problema) p.append(' · ', el('b', null, String(problema)), ` ruta${problema === 1 ? '' : 's'} requiere${problema === 1 ? '' : 'n'} atención`);
     p.append('.');
   }
@@ -1192,10 +1264,10 @@ function renderDetalle() {
     const barra = el('div', 'barra grande'); const f = el('span', 'b-' + infoEstado(m).tipo); f.style.width = (m.pct || 0) + '%'; barra.append(f); cab.append(barra);
     const linea = [];
     if (m.siguiente) linea.push('Sigue: ' + m.siguiente.Cliente);
-    if (m.inicio) linea.push(`Turno desde ${m.inicio}` + (m.esperado !== null ? ` · por la hora debería llevar ${m.esperado}%` : ''));
+    if (m.inicio) linea.push(`Turno desde ${m.inicio}` + (m.esperado !== null && !D.diaPasado ? ` · por la hora debería llevar ${m.esperado}%` : ''));
     if (linea.length) cab.append(el('p', 'nota', linea.join(' · ')));
   }
-  $('detalle-lista-titulo').textContent = 'Clientes de hoy';
+  $('detalle-lista-titulo').textContent = D.diaPasado ? 'Clientes del ' + fechaLarga(D.diaPasado) : 'Clientes de hoy';
   const filas = C.seg.filter((x) => x.Ruta === S.ruta);
   const susp = D.rutas.filter((r) => r.Ruta === S.ruta && !solicitud(r) && tocaDia(r, C.E.hoy) && suspendido(r, C.E.hoy));
   const nSR = filas.filter((x) => x.Estado === 'Visitado sin registro').length;
@@ -1237,7 +1309,7 @@ function renderRollOff(m) {
   cab.append(t);
   const k = el('div', 'kpis');
   const kpi = (l, v) => { const d = el('div', 'kpi'); d.append(el('div', 'l', l), el('div', 'v', v)); return d; };
-  k.append(kpi('Servicios hoy', String(ro.total)), kpi('Hechos', String(ro.hechos)), kpi('GPS sin registro', String(ro.gps.filter((o) => o.estado !== 'Registrado').length)), kpi('Sin chofer', String(ro.sinChofer.length)), kpi('No se pudo', String(ro.noSePudo.length)), kpi('De días anteriores', String(ro.atrasados.length)));
+  k.append(kpi(D.diaPasado ? 'Servicios del día' : 'Servicios hoy', String(ro.total)), kpi('Hechos', String(ro.hechos)), kpi('GPS sin registro', String(ro.gps.filter((o) => o.estado !== 'Registrado').length)), kpi('Sin chofer', String(ro.sinChofer.length)), kpi('No se pudo', String(ro.noSePudo.length)), kpi('De días anteriores', String(ro.atrasados.length)));
   cab.append(k);
   if (ro.gps.length) {
     const g = el('div', 'ro-gps');
@@ -1449,7 +1521,9 @@ function renderAlertas() {
 
 /* ---------- Eventos ---------- */
 document.querySelectorAll('.lim').forEach((s) => { s.textContent = String(LIM[s.dataset.k]); });
-$('btn-actualizar').addEventListener('click', () => cargar(true));
+$('btn-actualizar').addEventListener('click', () => (S.dia ? verDia(S.dia, true) : cargar(true)));
+$('dia-input').addEventListener('change', (ev) => verDia(ev.target.value));
+$('dia-hoy').addEventListener('click', () => verDia(''));
 $('volver').addEventListener('click', () => { S.ruta = ''; render(); window.scrollTo({top: 0}); });
 $('volver-lista').addEventListener('click', () => { S.lista = ''; render(); window.scrollTo({top: 0}); });
 document.querySelectorAll('.abajo button').forEach((b) => b.addEventListener('click', () => {
@@ -1475,10 +1549,10 @@ const leer = (k) => { try { return localStorage.getItem(k); } catch (e) { return
 const escribir = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } };
 function dispositivo() { let d = leer(K_DISP); if (!d) { d = 'm' + Math.random().toString(36).slice(2, 10); escribir(K_DISP, d); } return d; }
 
-async function srv(fn, extra) {
+async function srv(fn, extra, espera) {
   if (navigator.onLine === false) throw new Error('Sin señal');
   const ctl = window.AbortController ? new AbortController() : null;
-  const t = setTimeout(() => ctl && ctl.abort(), 45000);
+  const t = setTimeout(() => ctl && ctl.abort(), espera || 45000);
   let j = null;
   try {
     const res = await fetch(API, { method: 'POST', redirect: 'follow', signal: ctl ? ctl.signal : undefined,
@@ -1492,6 +1566,8 @@ async function srv(fn, extra) {
 
 let cargando = false;
 function mostrarDatos(d, guardados) {
+  DH = d;
+  if (S.dia) return;   // viendo un día anterior: los datos de hoy se guardan, pero no cambian la pantalla
   D = d; calcular(); render();
   $('actualizado').textContent = d.generado + (guardados ? ' · actualizando…' : '');
 }
@@ -1499,6 +1575,7 @@ function mostrarDatos(d, guardados) {
 /* forzar = true: el botón ↻ pide leer la hoja en ese momento, sin usar lo guardado en el servidor. */
 async function cargar(forzar) {
   if (cargando || !leer(K_PIN)) return;
+  if (S.dia && forzar !== true) return;   // en un día anterior no hace falta recargar cada 5 min
   cargando = true;
   $('btn-actualizar').classList.add('girando');
   try {
