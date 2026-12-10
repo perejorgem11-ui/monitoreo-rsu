@@ -422,6 +422,10 @@ function diff(a, b) { const p = (d) => { const [y, mo, da] = d.split('-').map(Nu
 function fecha(s) { const p = parse(s); return p ? iso(p.y, p.mo, p.d) : null; }
 // La jornada empieza a las 6:00: lo registrado antes cuenta para el día anterior.
 const esNoche = (ruta) => /NOCHE/i.test(String(ruta || ''));
+// Rutas que hacen unidades SIN GPS en NOVO: su avance depende solo del registro en la app (no se lee NOVO).
+// Para agregar otra, escribe su nombre aquí tal como está en Rutas.
+const RUTAS_SIN_GPS = ['C_SUPERCITOS'];
+const sinGps = (ruta) => RUTAS_SIN_GPS.includes(String(ruta || '').trim().toUpperCase());
 // Ventana de las rutas de noche: solo cuentan visitas por GPS de 19:00 a 05:00 (las de día son de otras rutas que pasan cerca)
 const NOCHE = {desde: '19:00', hasta: '05:00', desdeMin: 19 * 60};
 const enVentanaNoche = (hhmm) => hhmm >= NOCHE.desde || hhmm < NOCHE.hasta;
@@ -543,7 +547,7 @@ function aplicarGps(E, seg) {
   const turnoU = new Map();
   E.turnos.filter((t) => t.Jornada === E.hoy && t.Unidad).forEach((t) => { if (!turnoU.has(t.Ruta)) turnoU.set(t.Ruta, new Set()); turnoU.get(t.Ruta).add(normU(t.Unidad)); });
   const rutas = new Map();
-  seg.forEach((x) => { if (x.Estado !== 'Fuera de programa') { if (!rutas.has(x.Ruta)) rutas.set(x.Ruta, []); rutas.get(x.Ruta).push(x); } });
+  seg.forEach((x) => { if (x.Estado !== 'Fuera de programa' && !sinGps(x.Ruta)) { if (!rutas.has(x.Ruta)) rutas.set(x.Ruta, []); rutas.get(x.Ruta).push(x); } });
   // Rutas de noche: solo visitas dentro de la ventana de noche (19:00 a 05:00), de cualquier unidad.
   const vale = (ruta) => (v) => !esNoche(ruta) || enVentanaNoche(v.ent);
   // 1) Unidad principal de cada ruta: la del turno, o la que tocó más clientes de la ruta (C_: camionetas P_ y F-350).
@@ -959,7 +963,7 @@ function modeloRutas() {
     const sinReg = filas.filter((x) => x.Estado === 'Visitado sin registro').length;
     return {ruta: r.Ruta, prog: r.Programados, vis: r.Visitados, faltan: r.Faltan, pct: r['Avance %'], esperado: r['Esperado %'],
       inicio: r['Inicio de turno'], estado, ultimo: visitadas[0] || null, siguiente: siguiente || null, unidad: u || null,
-      reg: r.Visitados - sinReg, sinReg, gpsU: C.gps.unidadRuta.get(r.Ruta) || null};
+      reg: r.Visitados - sinReg, sinReg, gpsU: C.gps.unidadRuta.get(r.Ruta) || null, sinGps: sinGps(r.Ruta)};
   });
   const hayRollOff = D.rutas.some((r) => r.Ruta === ROLLOFF) || ro.total || ro.atrasados.length || ro.noSePudo.length || ro.gps.length;
   const roSinReg = ro.gps.filter((o) => o.estado !== 'Registrado').length;
@@ -1155,6 +1159,7 @@ function tarjetaRuta(m) {
   } else {
     cif.append(el('b', null, String(m.vis)), ` de ${m.prog} clientes · faltan `, el('b', null, String(m.faltan)));
     b.append(cif);
+    if (m.sinGps) b.append(el('span', 'linea', 'Unidad sin GPS: el avance depende solo del registro en la app.'));
     if (m.sinReg) { const g = el('span', 'linea'); g.append(etq(`${m.sinReg} visitado${m.sinReg === 1 ? '' : 's'} sin registro`, 'gps'), ` · ${m.reg} registrado${m.reg === 1 ? '' : 's'} en la app`); b.append(g); }
     const l1 = el('span', 'linea');
     if (m.ultimo) l1.append('Último: ', el('b', null, m.ultimo.Cliente), ` ${m.ultimo.Hora}`);
