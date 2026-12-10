@@ -1555,7 +1555,19 @@ function iniciar() {
 }
 
 $('pin-form').addEventListener('submit', entrar);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Actualización sola: busca versión nueva al abrir, al volver a la ventana y cada 30 min; cuando la hay, recarga una vez.
+// (En la Mac la ventana suele quedarse abierta días; sin esto seguía mostrando la versión anterior.)
+if ('serviceWorker' in navigator) {
+  const habia = !!navigator.serviceWorker.controller;
+  let recargado = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !recargado) { recargado = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    const buscar = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') buscar(); });
+    window.addEventListener('focus', buscar);
+    setInterval(buscar, 30 * 60 * 1000);
+  }).catch(() => {});
+}
 
 iniciar();
 </script>
