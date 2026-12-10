@@ -1,7 +1,7 @@
 /* Monitoreo RSU · service worker (v2)
    Guarda la app en el celular para que abra al instante, aunque no haya internet.
    IMPORTANTE: cada vez que cambies index.html, sube también este archivo con VERSION nueva (ej. mon-2.0.1). */
-const VERSION = 'mon-2.4';
+const VERSION = 'mon-2.4.1';
 const FUENTES = 'mon-fuentes';
 const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'apple-touch-icon.png', 'favicon-32.png'];
 
